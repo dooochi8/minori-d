@@ -2,12 +2,16 @@ import "server-only";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { cacheLife } from "next/cache";
-import { splitDeck } from "./parse";
+import { validateDeckHtml, type ValidSlide } from "./validate";
 
-/** 同梱の正しいサンプル（samples/valid.html）を読んでページに分ける */
-export async function loadSampleDeck() {
+export const SAMPLE_DECK_ID = "sample";
+
+/** 同梱の正しいサンプル（samples/valid.html）。取り込みと同じ検査を通して読む */
+export async function loadSampleDeck(): Promise<{ id: string; title: string; slides: ValidSlide[] }> {
   "use cache";
   cacheLife("max");
   const source = await readFile(path.join(process.cwd(), "samples", "valid.html"), "utf8");
-  return { id: "sample", title: "サンプル資料", slides: splitDeck(source) };
+  const result = validateDeckHtml(source);
+  if (!result.ok) throw new Error("同梱のサンプルが約束に合っていない");
+  return { id: SAMPLE_DECK_ID, title: "サンプル資料（同梱）", slides: result.slides };
 }

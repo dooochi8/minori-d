@@ -1,5 +1,5 @@
 // Step 1 の確かめ方（要件定義 4-2）をブラウザで試すスクリプト。
-// 使い方: npm run build && npm start のあと、SESSION_COOKIE=$(node --env-file=.env.local scripts/dev-session.mjs) BASE_URL=http://localhost:3000/ node scripts/check-step1.cjs
+// 使い方: npm run build && npm start のあと、SESSION_COOKIE=$(node --env-file=.env.local scripts/dev-session.mjs) BASE_URL=http://localhost:3000/deck/sample node scripts/check-step1.cjs
 // playwright はこのリポジトリの依存に入れていない（手元に入っているものを使う）。
 /* eslint-disable @typescript-eslint/no-require-imports */
 const { chromium } = require('playwright');
@@ -10,7 +10,7 @@ require('fs').mkdirSync(shots, { recursive: true });
 async function newCtx(browser, opts) {
   const ctx = await browser.newContext(opts);
   if (process.env.SESSION_COOKIE) {
-    await ctx.addCookies([{ name: 'better-auth.session_token', value: process.env.SESSION_COOKIE, url: base }]);
+    await ctx.addCookies([{ name: 'better-auth.session_token', value: process.env.SESSION_COOKIE, url: new URL(base).origin }]);
   }
   return ctx;
 }

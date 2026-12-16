@@ -1,9 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Slide } from "@/lib/deck/types";
 import { SLIDE_WIDTH } from "@/lib/deck/types";
 import { SlideFrame } from "./SlideFrame";
+import { useSlideStore } from "./useSlideStore";
 import {
   formatElapsed,
   isPlainKey,
@@ -19,7 +19,10 @@ import styles from "./deck.module.css";
 type Props = {
   deckId: string;
   title: string;
-  slides: Slide[];
+  /** 目次（番号と名前）。本文はページごとに取ってくる */
+  outline: { index: number; title: string }[];
+  /** 一覧へ戻るリンク */
+  backHref?: string;
   /** ヘッダーの右端に置くアカウントのメニュー */
   account?: React.ReactNode;
 };
@@ -34,8 +37,9 @@ function newSessionId(): string {
     : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 }
 
-export function DeckViewer({ deckId, title, slides, account }: Props) {
-  const total = slides.length;
+export function DeckViewer({ deckId, title, outline, backHref, account }: Props) {
+  const total = outline.length;
+  const { store, ensure } = useSlideStore(deckId);
   const [page, setPage] = useState(1);
   const [notesOpen, setNotesOpen] = useState(false);
   const [tab, setTab] = useState<"toc" | "thumbs">("toc");
@@ -167,8 +171,19 @@ export function DeckViewer({ deckId, title, slides, account }: Props) {
     return () => window.removeEventListener("keydown", onKey);
   }, [goTo, page, toggleFullscreen, toggleAnimate, openPresenter, closePresenter, presenter]);
 
-  const current = slides[page - 1];
-  const next = slides[page];
+  // いまのページと次のページの本文を取ってくる。サムネイルを開いたら全部（1 枚ずつ）
+  useEffect(() => {
+    ensure(page);
+    if (page < total) ensure(page + 1);
+  }, [page, total, ensure]);
+  useEffect(() => {
+    if (tab === "thumbs") outline.forEach((s) => ensure(s.index));
+  }, [tab, outline, ensure]);
+
+  const currentMeta = outline[page - 1];
+  const current = currentMeta ? { ...currentMeta, ...store[page] } : undefined;
+  const nextMeta = outline[page];
+  const next = nextMeta ? { ...nextMeta, ...store[page + 1] } : undefined;
   const thumbScale = THUMB_WIDTH / SLIDE_WIDTH;
 
   const stage = (
@@ -178,7 +193,7 @@ export function DeckViewer({ deckId, title, slides, account }: Props) {
       data-testid="stage-wrap"
     >
       <div className={styles.stage} ref={stageRef}>
-        {current && scale > 0 && (
+        {current?.html !== undefined && scale > 0 && (
           <SlideFrame
             key={`${current.index}-${animate ? "a" : "s"}`}
             html={current.html}
@@ -303,7 +318,7 @@ export function DeckViewer({ deckId, title, slides, account }: Props) {
               {next ? (
                 <SlideFrame
                   key={next.index}
-                  html={next.html}
+                  html={next.html ?? ""}
                   scale={NEXT_WIDTH / SLIDE_WIDTH}
                   title={next.title}
                 />
@@ -334,7 +349,13 @@ export function DeckViewer({ deckId, title, slides, account }: Props) {
   return (
     <div className={styles.viewer}>
       <header className={styles.header}>
-        <span className={styles.brand}>minori space</span>
+        {backHref ? (
+          <a className={styles.brand} href={backHref}>
+            minori space
+          </a>
+        ) : (
+          <span className={styles.brand}>minori space</span>
+        )}
         <span className={styles.deckTitle}>{title}</span>
         <span className={styles.headerSpacer} />
         {account}
@@ -366,7 +387,7 @@ export function DeckViewer({ deckId, title, slides, account }: Props) {
 
           {tab === "toc" ? (
             <ol className={styles.toc}>
-              {slides.map((s) => (
+              {outline.map((s) => (
                 <li key={s.index}>
                   <button
                     type="button"
@@ -382,7 +403,7 @@ export function DeckViewer({ deckId, title, slides, account }: Props) {
             </ol>
           ) : (
             <ol className={styles.thumbs}>
-              {slides.map((s) => (
+              {outline.map((s) => (
                 <li key={s.index}>
                   <button
                     type="button"
@@ -392,7 +413,7 @@ export function DeckViewer({ deckId, title, slides, account }: Props) {
                     onClick={() => goTo(s.index)}
                   >
                     <span className={styles.thumbNum}>{s.index}</span>
-                    <SlideFrame html={s.html} scale={thumbScale} title={s.title} loading="lazy" />
+                    <SlideFrame html={store[s.index]?.html ?? ""} scale={thumbScale} title={s.title} loading="lazy" />
                   </button>
                 </li>
               ))}

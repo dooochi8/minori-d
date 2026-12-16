@@ -56,7 +56,7 @@ async function contextWith(browser, cookieValue) {
       await page.goto(base + path);
       ok(`ログインなしで /${path} → ログイン画面`, new URL(page.url()).pathname === "/login", page.url());
     }
-    const html = await (await ctx.request.get(base, { maxRedirects: 0 })).text();
+    const html = await (await ctx.request.get(base + "deck/sample", { maxRedirects: 0 })).text();
     ok("ログインなしの返事に資料の中身がない", !html.includes("HTML で書くスライド") && !html.includes("minori space とは"));
     const s = await (await ctx.request.get(base + "api/auth/get-session")).json();
     ok("ログインなしのセッション API は null", s === null, JSON.stringify(s));
@@ -67,7 +67,7 @@ async function contextWith(browser, cookieValue) {
   {
     const ctx = await contextWith(browser, "fake-token.fake-signature");
     const page = await ctx.newPage();
-    const res = await ctx.request.get(base, { maxRedirects: 0 });
+    const res = await ctx.request.get(base + "deck/sample", { maxRedirects: 0 });
     ok("偽のクッキーでも資料の中身は返らない", !(await res.text()).includes("HTML で書くスライド"));
     await page.goto(base);
     await page.waitForURL(/\/login/);
@@ -82,7 +82,7 @@ async function contextWith(browser, cookieValue) {
   ]) {
     const ctx = await contextWith(browser, await makeSession(email, verified));
     const page = await ctx.newPage();
-    const res = await ctx.request.get(base, { maxRedirects: 0 });
+    const res = await ctx.request.get(base + "deck/sample", { maxRedirects: 0 });
     ok(`${label}：資料の中身は返らない`, !(await res.text()).includes("HTML で書くスライド"));
     await page.goto(base);
     await page.waitForURL(/\/login/);
@@ -93,7 +93,7 @@ async function contextWith(browser, cookieValue) {
   // ---- 許可されたアカウント ----
   const ctx = await contextWith(browser, await makeSession(allowed, true));
   const page = await ctx.newPage();
-  await page.goto(base);
+  await page.goto(base + "deck/sample");
   await page.waitForSelector("main iframe");
   ok("許可されたアカウントで資料が見える", (await page.getByTestId("page-num").innerText()) === "1 / 5");
   await page.getByRole("button", { name: "テ" }).click();
@@ -122,7 +122,7 @@ async function contextWith(browser, cookieValue) {
   await page.goto(base);
   await page.waitForURL(/\/login/);
   ok("ログアウトのあとにもう一度開くとログイン画面", new URL(page.url()).pathname === "/login");
-  const html = await (await ctx.request.get(base, { maxRedirects: 0 })).text();
+  const html = await (await ctx.request.get(base + "deck/sample", { maxRedirects: 0 })).text();
   ok("ログアウトのあとは資料の中身が返らない", !html.includes("HTML で書くスライド"));
 
   // 許可されないエラーの表示

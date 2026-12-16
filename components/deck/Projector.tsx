@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import type { Slide } from "@/lib/deck/types";
 import { SlideFrame } from "./SlideFrame";
+import { useSlideStore } from "./useSlideStore";
 import {
   isPlainKey,
   pageFromHash,
@@ -15,15 +15,17 @@ import styles from "./deck.module.css";
 
 type Props = {
   deckId: string;
-  slides: Slide[];
+  outline: { index: number; title: string }[];
 };
 
 /**
  * 投影用の画面。スライドだけを出し、台本や操作の部品は出さない。
  * 手元（発表者ツール）と同じ資料・同じ発表 ID のウィンドウとだけページをそろえる。
  */
-export function Projector({ deckId, slides }: Props) {
-  const total = slides.length;
+export function Projector({ deckId, outline }: Props) {
+  const total = outline.length;
+  // 投影用の画面には台本を取ってこない
+  const { store, ensure } = useSlideStore(deckId, { notes: false });
   const [page, setPage] = useState(1);
   const search = useLocationSearch();
   const params = new URLSearchParams(search);
@@ -74,12 +76,17 @@ export function Projector({ deckId, slides }: Props) {
     return () => window.removeEventListener("keydown", onKey);
   }, [page, post, show]);
 
-  const current = slides[page - 1];
+  useEffect(() => {
+    ensure(page);
+    if (page < total) ensure(page + 1);
+  }, [page, total, ensure]);
+
+  const current = outline[page - 1] ? { ...outline[page - 1], ...store[page] } : undefined;
 
   return (
     <div className={styles.projector} data-testid="projector" data-page={page}>
       <div className={styles.projectorStage} ref={stageRef}>
-        {current && scale > 0 && (
+        {current?.html !== undefined && scale > 0 && (
           <SlideFrame
             key={`${current.index}-${animate ? "a" : "s"}`}
             html={current.html}
