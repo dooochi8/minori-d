@@ -1,8 +1,8 @@
 /**
  * アプリの表。資料の持ち主 ID（ownerId）は Better Auth の user.id を使う（要件定義 5 章）。
- * 共有リンクは Step 5 で足す。
  */
-import { sqliteTable, text, integer, primaryKey, index } from "drizzle-orm/sqlite-core";
+import { sql } from "drizzle-orm";
+import { sqliteTable, text, integer, primaryKey, index, uniqueIndex } from "drizzle-orm/sqlite-core";
 import { user } from "./schema-auth";
 
 export const deck = sqliteTable(
@@ -39,4 +39,23 @@ export const slide = sqliteTable(
     notes: text("notes"),
   },
   (t) => [primaryKey({ columns: [t.deckId, t.position] })],
+);
+
+/**
+ * 共有リンク（Step 5）。トークンそのものは持たず、SHA-256 のハッシュだけを持つ。
+ * 資料ごとに、無効にしていないリンクは 1 本だけ（部分ユニーク索引で DB が守る）。
+ */
+export const shareLink = sqliteTable(
+  "share_link",
+  {
+    id: text("id").primaryKey(),
+    deckId: text("deck_id")
+      .notNull()
+      .references(() => deck.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull().unique(),
+    expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+    revokedAt: integer("revoked_at", { mode: "timestamp_ms" }),
+  },
+  (t) => [uniqueIndex("share_link_one_active").on(t.deckId).where(sql`${t.revokedAt} is null`)],
 );

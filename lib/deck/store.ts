@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { deck, slide } from "@/lib/db/schema";
+import { deck, shareLink, slide } from "@/lib/db/schema";
 import { SAMPLE_DECK_ID, loadSampleDeck } from "./sample";
 import type { ValidSlide } from "./validate";
 
@@ -118,11 +118,25 @@ export async function getSlide(ownerId: string, id: string, index: number): Prom
   return row ?? null;
 }
 
+/**
+ * アーカイブする・戻す。アーカイブすると共有リンクは無効になり、公開範囲は「自分だけ」に戻る。
+ * 戻しても古いリンクは生き返らない（要件定義 Step 5）。
+ */
 export async function setArchived(ownerId: string, id: string, archived: boolean): Promise<boolean> {
   const now = new Date();
-  const res = await db
-    .update(deck)
-    .set({ archivedAt: archived ? now : null, updatedAt: now })
-    .where(and(eq(deck.id, id), eq(deck.ownerId, ownerId)));
-  return res.rowsAffected > 0;
+  const [d] = await db
+    .select({ id: deck.id })
+    .from(deck)
+    .where(and(eq(deck.id, id), eq(deck.ownerId, ownerId)))
+    .limit(1);
+  if (!d) return false;
+  if (archived) {
+    await db.batch([
+      db.update(deck).set({ archivedAt: now, updatedAt: now, visibility: "private" }).where(eq(deck.id, id)),
+      db.update(shareLink).set({ revokedAt: now }).where(and(eq(shareLink.deckId, id), isNull(shareLink.revokedAt))),
+    ]);
+  } else {
+    await db.update(deck).set({ archivedAt: null, updatedAt: now }).where(eq(deck.id, id));
+  }
+  return true;
 }

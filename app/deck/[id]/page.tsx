@@ -3,6 +3,8 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { DeckViewer } from "@/components/deck/DeckViewer";
 import { UserMenu } from "@/components/auth/UserMenu";
+import { SharePanel } from "@/components/deck/SharePanel";
+import { SAMPLE_DECK_ID } from "@/lib/deck/sample";
 import { requireUser } from "@/lib/auth/session";
 import { getDeckOutline } from "@/lib/deck/store";
 
@@ -20,6 +22,7 @@ async function ProtectedDeck({ params }: { params: PageProps<"/deck/[id]">["para
       title={deck.title}
       outline={deck.slides}
       backHref="/"
+      share={deck.id !== SAMPLE_DECK_ID && !deck.archivedAt ? <SharePanel deckId={deck.id} /> : undefined}
       account={<UserMenu name={user.name} email={user.email} />}
     />
   );

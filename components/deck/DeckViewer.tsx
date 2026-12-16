@@ -25,6 +25,12 @@ type Props = {
   backHref?: string;
   /** ヘッダーの右端に置くアカウントのメニュー */
   account?: React.ReactNode;
+  /** ヘッダーに置く共有のボタン（持ち主の画面だけ） */
+  share?: React.ReactNode;
+  /** 本文を取る先（既定は持ち主用の API） */
+  slideEndpoint?: string;
+  /** 共有のページ：台本・発表者ツールを出さない */
+  shared?: boolean;
 };
 
 const THUMB_WIDTH = 208;
@@ -37,9 +43,9 @@ function newSessionId(): string {
     : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 }
 
-export function DeckViewer({ deckId, title, outline, backHref, account }: Props) {
+export function DeckViewer({ deckId, title, outline, backHref, account, share, slideEndpoint, shared = false }: Props) {
   const total = outline.length;
-  const { store, ensure } = useSlideStore(deckId);
+  const { store, ensure } = useSlideStore(deckId, { endpoint: slideEndpoint, notes: !shared });
   const [page, setPage] = useState(1);
   const [notesOpen, setNotesOpen] = useState(false);
   const [tab, setTab] = useState<"toc" | "thumbs">("toc");
@@ -144,6 +150,7 @@ export function DeckViewer({ deckId, title, outline, backHref, account }: Props)
           break;
         case "n":
         case "N":
+          if (shared) break;
           e.preventDefault();
           setNotesOpen((v) => !v);
           break;
@@ -159,6 +166,7 @@ export function DeckViewer({ deckId, title, outline, backHref, account }: Props)
           break;
         case "p":
         case "P":
+          if (shared) break;
           e.preventDefault();
           openPresenter();
           break;
@@ -169,7 +177,7 @@ export function DeckViewer({ deckId, title, outline, backHref, account }: Props)
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [goTo, page, toggleFullscreen, toggleAnimate, openPresenter, closePresenter, presenter]);
+  }, [goTo, page, toggleFullscreen, toggleAnimate, openPresenter, closePresenter, presenter, shared]);
 
   // いまのページと次のページの本文を取ってくる。サムネイルを開いたら全部（1 枚ずつ）
   useEffect(() => {
@@ -212,15 +220,17 @@ export function DeckViewer({ deckId, title, outline, backHref, account }: Props)
         <button type="button" className={styles.toolButton} onClick={toggleFullscreen} title="全画面 (F)">
           全画面 (F)
         </button>
-        <button
-          type="button"
-          className={styles.toolButton}
-          aria-pressed={presenter}
-          onClick={openPresenter}
-          title="発表者ツールと投影用の画面 (P)"
-        >
-          発表者ツール (P)
-        </button>
+        {!shared && (
+          <button
+            type="button"
+            className={styles.toolButton}
+            aria-pressed={presenter}
+            onClick={openPresenter}
+            title="発表者ツールと投影用の画面 (P)"
+          >
+            発表者ツール (P)
+          </button>
+        )}
         <button
           type="button"
           className={styles.toolButton}
@@ -255,7 +265,7 @@ export function DeckViewer({ deckId, title, outline, backHref, account }: Props)
         </button>
       </div>
       <div className={styles.controlsRight}>
-        {!presenter && (
+        {!presenter && !shared && (
           <button
             type="button"
             className={styles.notesButton}
@@ -358,6 +368,7 @@ export function DeckViewer({ deckId, title, outline, backHref, account }: Props)
         )}
         <span className={styles.deckTitle}>{title}</span>
         <span className={styles.headerSpacer} />
+        {share}
         {account}
       </header>
       {popupHelp}
@@ -425,7 +436,7 @@ export function DeckViewer({ deckId, title, outline, backHref, account }: Props)
           {stage}
           {controls}
 
-          {notesOpen && (
+          {notesOpen && !shared && (
             <section className={styles.notes} aria-label="台本">
               {current?.notes ? (
                 <p className={styles.notesText}>{current.notes}</p>
