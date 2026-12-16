@@ -1,10 +1,18 @@
 // Step 2 の確かめ方（要件定義 4-2）をブラウザで試すスクリプト。
-// 使い方: npm run build && npm start のあと、BASE_URL=http://localhost:3000/ node scripts/check-step2.cjs
+// 使い方: npm run build && npm start のあと、SESSION_COOKIE=$(node --env-file=.env.local scripts/dev-session.mjs) BASE_URL=http://localhost:3000/ node scripts/check-step2.cjs
 /* eslint-disable @typescript-eslint/no-require-imports */
 const { chromium } = require('playwright');
 const base = process.env.BASE_URL || 'http://localhost:3000/';
 const shots = process.env.SHOTS_DIR || '/tmp/minori-shots';
 require('fs').mkdirSync(shots, { recursive: true });
+// Step 3 からはログインが要る。SESSION_COOKIE（scripts/dev-session.mjs で作る）を付けて開く
+async function newCtx(browser, opts) {
+  const ctx = await browser.newContext(opts);
+  if (process.env.SESSION_COOKIE) {
+    await ctx.addCookies([{ name: 'better-auth.session_token', value: process.env.SESSION_COOKIE, url: base }]);
+  }
+  return ctx;
+}
 const results = [];
 const ok = (name, cond, extra = '') => results.push(`${cond ? 'PASS' : 'FAIL'} ${name} ${extra}`);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -21,7 +29,7 @@ async function opacities(page, sel) {
 
 (async () => {
   const browser = await chromium.launch();
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const ctx = await newCtx(browser, { viewport: { width: 1280, height: 800 } });
   const page = await ctx.newPage();
   const errs = [];
   page.on('console', (m) => m.type() === 'error' && errs.push(m.text()));
@@ -136,7 +144,7 @@ async function opacities(page, sel) {
   ok('違う #番号 で開いた投影も手元（3）に合わせる', (await sameSession.getByTestId('projector').getAttribute('data-page')) === '3');
 
   // ポップアップを止められたとき
-  const blocked = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const blocked = await newCtx(browser, { viewport: { width: 1280, height: 800 } });
   await blocked.addInitScript(() => { window.open = () => null; });
   const bp = await blocked.newPage();
   await bp.goto(base);

@@ -20,6 +20,8 @@ type Props = {
   deckId: string;
   title: string;
   slides: Slide[];
+  /** ヘッダーの右端に置くアカウントのメニュー */
+  account?: React.ReactNode;
 };
 
 const THUMB_WIDTH = 208;
@@ -32,7 +34,7 @@ function newSessionId(): string {
     : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 }
 
-export function DeckViewer({ deckId, title, slides }: Props) {
+export function DeckViewer({ deckId, title, slides, account }: Props) {
   const total = slides.length;
   const [page, setPage] = useState(1);
   const [notesOpen, setNotesOpen] = useState(false);
@@ -276,6 +278,7 @@ export function DeckViewer({ deckId, title, slides }: Props) {
           <button type="button" className={styles.toolButton} onClick={closePresenter}>
             発表者ツールを閉じる
           </button>
+          {account}
         </header>
         {popupHelp}
         <div className={styles.presenterBody}>
@@ -333,6 +336,8 @@ export function DeckViewer({ deckId, title, slides }: Props) {
       <header className={styles.header}>
         <span className={styles.brand}>minori space</span>
         <span className={styles.deckTitle}>{title}</span>
+        <span className={styles.headerSpacer} />
+        {account}
       </header>
       {popupHelp}
 

@@ -15,13 +15,22 @@ HTML で書いたスライドを「取り込む → 見る → 発表する → 
 - `.dd-in`・`.dd-d1〜6` の浮き出しが、ページを開くたびに順に出る。A で切り替え（localStorage に覚える）
 - P で投影用の画面（`/present`）を別ウィンドウで開き、手元は発表者ツール（台本・次のスライド・経過時間）になる。どちらで送ってもページがそろう
 
+## いまできること（Step 3）
+
+- Google ログイン（Better Auth）。確認済みのメールを、サーバー側の許可リスト（`ALLOWED_EMAILS`）と照らして本人だけ入れる
+- DB は Drizzle ＋ libSQL（手元は `file:./local.db`、Vercel では Turso）
+- ログインしていないと `/login?next=…` に回る。戻り先は `/` と `/deck/…` だけ
+- 準備（Google・Turso・Vercel）は `docs/setup-step3.md`
+
 ## 動かし方
 
 Node.js 24 LTS を使います（`.nvmrc`）。
 
 ```sh
 npm ci
-npm run dev      # http://localhost:3000
+cp .env.example .env.local   # 中身を埋める（docs/setup-step3.md）
+npm run db:migrate           # local.db に表を作る
+npm run dev                  # http://localhost:3000
 npm run build
 ```
 

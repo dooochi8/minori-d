@@ -39,3 +39,12 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# env の見本はコミットする
+!.env.example
+
+# 手元の DB
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
