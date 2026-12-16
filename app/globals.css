@@ -1,0 +1,30 @@
+:root {
+  --ink: #1f2430;
+  --ink-soft: #5b6272;
+  --accent: #2f6fdb;
+  --accent-soft: #e8f0fd;
+  --line: #dde2ea;
+  --surface: #ffffff;
+  --canvas: #eef1f5;
+  --hover: #f3f5f9;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+}
+
+body {
+  color: var(--ink);
+  background: var(--canvas);
+  font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic", "Meiryo", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
