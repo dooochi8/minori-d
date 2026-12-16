@@ -9,6 +9,12 @@ HTML で書いたスライドを「取り込む → 見る → 発表する → 
 - 1280×720 で組み、縦横同じ比率で拡大縮小（本文・サムネイル）
 - 目次・サムネイル・← →・N（台本）・URL の `#番号`
 
+## いまできること（Step 2）
+
+- F で全画面、Esc で戻る
+- `.dd-in`・`.dd-d1〜6` の浮き出しが、ページを開くたびに順に出る。A で切り替え（localStorage に覚える）
+- P で投影用の画面（`/present`）を別ウィンドウで開き、手元は発表者ツール（台本・次のスライド・経過時間）になる。どちらで送ってもページがそろう
+
 ## 動かし方
 
 Node.js 24 LTS を使います（`.nvmrc`）。
@@ -19,7 +25,7 @@ npm run dev      # http://localhost:3000
 npm run build
 ```
 
-ブラウザでの確かめ方は `scripts/check-step1.cjs`（Playwright を使う）と `docs/step1-check.md` にあります。
+ブラウザでの確かめ方は `scripts/check-step*.cjs`（Playwright を使う）と `docs/step*-check.md` にあります。
 
 ## スライドの HTML の約束（要約）
 

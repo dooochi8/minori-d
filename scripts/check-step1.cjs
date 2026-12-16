@@ -103,8 +103,9 @@ const ok = (name, cond, extra='') => { results.push(`${cond ? 'PASS' : 'FAIL'} $
       ok('共通 CSS が CSP の下で効く', font === '48px', font);
       ok('iframe sandbox は空（権限なし）', attrs.sandbox === '', JSON.stringify(attrs));
       // dd-in visible
+      await page.waitForTimeout(2200);
       const op = await fr4.evaluate(() => [...document.querySelectorAll('.dd-in')].map(e => getComputedStyle(e).opacity));
-      ok('4枚目の浮き出し要素は最初から見える', op.length===3 && op.every(o=>o==='1'), JSON.stringify(op));
+      ok('4枚目の浮き出し要素が（Step 2 の動きのあと）全部見える', op.length===3 && op.every(o=>o==='1'), JSON.stringify(op));
     }
     ok(`${w}x${h} 外への通信 0 件`, external.length === 0, JSON.stringify(external));
     ok(`${w}x${h} コンソールエラーなし`, consoleErrs.length === 0, JSON.stringify(consoleErrs));

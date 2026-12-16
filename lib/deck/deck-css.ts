@@ -83,6 +83,21 @@ section.dd-page > .dd-dark {
 section.dd-page > .dd-dark > .dd-row:first-child,
 section.dd-page > .dd-dark > .dd-row:last-child { justify-content: space-between; }
 
-/* 浮き出し（.dd-in・.dd-d1〜6）。Step 1 では動かさず、最初から全部見せる（動きは Step 2） */
+/*
+ * 浮き出し（.dd-in・.dd-d1〜6）。body に .dd-animate があるときだけ動かす。
+ * ないとき（アニメーションを切ったとき・サムネイル）は、最初から全部見せる。
+ * ページを開くたびに iframe の文書を作り直すので、同じページに戻ったときももう一度出る。
+ */
 .dd-in { opacity: 1; }
+@keyframes dd-in {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: none; }
+}
+.dd-animate .dd-in { animation: dd-in 0.5s ease-out both; animation-delay: 0.1s; }
+.dd-animate .dd-d1 { animation-delay: 0.25s; }
+.dd-animate .dd-d2 { animation-delay: 0.5s; }
+.dd-animate .dd-d3 { animation-delay: 0.75s; }
+.dd-animate .dd-d4 { animation-delay: 1s; }
+.dd-animate .dd-d5 { animation-delay: 1.25s; }
+.dd-animate .dd-d6 { animation-delay: 1.5s; }
 `;

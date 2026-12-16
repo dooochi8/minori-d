@@ -9,5 +9,5 @@ export async function loadSampleDeck() {
   "use cache";
   cacheLife("max");
   const source = await readFile(path.join(process.cwd(), "samples", "valid.html"), "utf8");
-  return { title: "サンプル資料", slides: splitDeck(source) };
+  return { id: "sample", title: "サンプル資料", slides: splitDeck(source) };
 }
