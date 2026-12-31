@@ -3,22 +3,22 @@
  * 許可にないものは全部断る。1 ページでも外れていれば資料として確定しない。
  * 表示とは分けて、サーバーで使う（Step 4 の取り込み、Step 6 の MCP）。
  */
-import { parseFragment, serializeOuter } from "parse5";
+import { parseFragment, serializeOuter, Tokenizer } from "parse5";
 import type { DefaultTreeAdapterMap } from "parse5";
 import { MAX_FILE_BYTES, MAX_IMAGE_BYTES, MAX_SLIDES } from "./limits";
+import type { Slide } from "./types";
 
 type Node = DefaultTreeAdapterMap["node"];
 type Element = DefaultTreeAdapterMap["element"];
 type ParentNode = DefaultTreeAdapterMap["parentNode"];
 
-export type ValidSlide = { index: number; title: string; html: string; notes: string | null };
 export type ValidationError = {
   /** 1 から数えたページ番号。ファイル全体のことなら 0 */
   page: number;
   reason: string;
 };
 export type ValidationResult =
-  | { ok: true; slides: ValidSlide[] }
+  | { ok: true; slides: Slide[] }
   | { ok: false; errors: ValidationError[] };
 
 /** 本文で使ってよいタグ */
@@ -55,7 +55,53 @@ function textContent(node: Node): string {
   if (!("childNodes" in node)) return "";
   return node.childNodes.map(textContent).join("");
 }
-const collapse = (s: string) => s.replace(/\s+/g, " ").trim();
+/** HTML の空白（半角の空白・タブ・改行）だけをまとめる。全角の空白は字下げや区切りに使うので残す */
+export const collapseSpaces = (s: string) => s.replace(/[ \t\r\n\f]+/g, " ").replace(/^ | $/g, "");
+
+/** 要素の入れ子の深さの上限。深すぎると検査の再帰があふれる */
+const MAX_DEPTH = 100;
+
+function isTooDeep(root: ParentNode): boolean {
+  const rest: [ParentNode, number][] = [[root, 0]];
+  for (let next = rest.pop(); next; next = rest.pop()) {
+    const [node, depth] = next;
+    if (depth > MAX_DEPTH) return true;
+    for (const c of node.childNodes) if ("childNodes" in c) rest.push([c, depth + 1]);
+  }
+  return false;
+}
+
+/** 書いてあるのに、HTML の決まりで木に残らなかった開始タグ（表の外の td など）。黙って消さずに断る */
+function droppedTags(source: string, root: ParentNode): string[] {
+  const kept = new Set<number>();
+  const collect = (node: ParentNode) => {
+    for (const c of node.childNodes) {
+      if (!isElement(c)) continue;
+      if (c.sourceCodeLocation) kept.add(c.sourceCodeLocation.startOffset);
+      collect(c);
+    }
+  };
+  collect(root);
+  const dropped = new Set<string>();
+  const ignore = () => {};
+  const tokenizer = new Tokenizer(
+    { sourceCodeLocationInfo: true },
+    {
+      onStartTag: (t) => {
+        if (t.location && !kept.has(t.location.startOffset)) dropped.add(t.tagName);
+      },
+      onEndTag: ignore,
+      onComment: ignore,
+      onDoctype: ignore,
+      onEof: ignore,
+      onCharacter: ignore,
+      onNullCharacter: ignore,
+      onWhitespaceCharacter: ignore,
+    },
+  );
+  tokenizer.write(source, true);
+  return [...dropped];
+}
 
 /** コメントを取り除く（保存しない） */
 function stripComments(node: ParentNode) {
@@ -154,14 +200,14 @@ function notesText(aside: Element): string {
   const parts: string[] = [];
   for (const child of aside.childNodes) {
     if (isElement(child) && child.tagName === "br") parts.push("\n");
-    else parts.push(textContent(child).replace(/\s+/g, " "));
+    else parts.push(textContent(child).replace(/[ \t\r\n\f]+/g, " "));
   }
   return parts
     .join("")
     .split("\n")
-    .map((l) => l.trim())
+    .map(collapseSpaces)
     .join("\n")
-    .trim();
+    .replace(/^\n+|\n+$/g, "");
 }
 
 export function utf8Bytes(s: string): number {
@@ -180,11 +226,16 @@ export function validateDeckHtml(source: string): ValidationResult {
 
   const tokenErrors: string[] = [];
   const fragment = parseFragment(source, {
+    sourceCodeLocationInfo: true,
     onParseError: (e) => tokenErrors.push(`${e.code}（${e.startLine} 行目）`),
   });
   if (tokenErrors.length > 0) {
     fileErrors.push({ page: 0, reason: `HTML の書き方に誤りがある：${tokenErrors.slice(0, 3).join("、")}` });
   }
+  if (isTooDeep(fragment)) {
+    return { ok: false, errors: [...fileErrors, { page: 0, reason: `要素の入れ子が ${MAX_DEPTH} 段を超えている` }] };
+  }
+  const dropped = droppedTags(source, fragment);
   stripComments(fragment);
 
   const sections: Element[] = [];
@@ -205,7 +256,7 @@ export function validateDeckHtml(source: string): ValidationResult {
   if (sections.length > MAX_SLIDES) fileErrors.push({ page: 0, reason: `${MAX_SLIDES} 枚を超えている（${sections.length} 枚）` });
 
   const pageErrors: ValidationError[] = [];
-  const slides: ValidSlide[] = [];
+  const slides: Slide[] = [];
   sections.forEach((section, i) => {
     const index = i + 1;
     const errors = new Set<string>();
@@ -224,17 +275,22 @@ export function validateDeckHtml(source: string): ValidationResult {
     );
     let notes: string | null = null;
     if (asideIndex >= 0) {
-      notes = notesText(section.childNodes[asideIndex] as Element) || null;
+      const text = notesText(section.childNodes[asideIndex] as Element);
+      notes = text.trim() ? text : null;
       section.childNodes.splice(asideIndex, 1);
     }
-    const dataTitle = collapse(attr(section, "data-title") ?? "");
+    const dataTitle = collapseSpaces(attr(section, "data-title") ?? "");
     const heading = findFirstHeading(section);
-    const title = dataTitle || (heading ? collapse(textContent(heading)) : "") || `ページ ${index}`;
+    const headingText = heading ? collapseSpaces(textContent(heading)) : "";
+    const title = [dataTitle, headingText].find((t) => t.trim()) ?? `ページ ${index}`;
     slides.push({ index, title, html: serializeOuter(section), notes });
   });
 
   const errors = [...fileErrors, ...pageErrors];
   if (errors.length > 0) return { ok: false, errors };
+  if (dropped.length > 0) {
+    return { ok: false, errors: [{ page: 0, reason: `タグ ${dropped.join("・")} が、置けない場所か使えないタグのため消える` }] };
+  }
   return { ok: true, slides };
 }
 

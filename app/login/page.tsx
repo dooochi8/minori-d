@@ -8,9 +8,9 @@ import styles from "@/components/auth/auth.module.css";
 
 export const metadata: Metadata = { title: "ログイン · minori space" };
 
-const MESSAGES: Record<string, string> = {
-  NOT_ALLOWED: "このアカウントでは入れません。許可されたアカウントでログインしてください。",
-};
+const MESSAGES = new Map([
+  ["NOT_ALLOWED", "このアカウントでは入れません。許可されたアカウントでログインしてください。"],
+]);
 
 async function LoginPanel({ searchParams }: { searchParams: PageProps<"/login">["searchParams"] }) {
   const params = await searchParams;
@@ -25,7 +25,7 @@ async function LoginPanel({ searchParams }: { searchParams: PageProps<"/login">[
     <>
       {error && (
         <p className={styles.error} role="alert" data-testid="login-error">
-          {MESSAGES[error] ?? "ログインできませんでした。もう一度お試しください。"}
+          {MESSAGES.get(error) ?? "ログインできませんでした。もう一度お試しください。"}
         </p>
       )}
       <LoginButton next={next} />

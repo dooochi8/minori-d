@@ -2,9 +2,8 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { MAX_FILE_BYTES } from "@/lib/deck/limits";
 import styles from "./library.module.css";
-
-const MAX_BYTES = 1024 * 1024;
 
 /** HTML の資料を取り込む（ファイルを選ぶか、貼り付ける） */
 export function ImportPanel() {
@@ -12,17 +11,25 @@ export function ImportPanel() {
   const [title, setTitle] = useState("");
   const [errors, setErrors] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const [fileName, setFileName] = useState<string | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const router = useRouter();
 
   const onFile = async (file: File | undefined) => {
-    setErrors([]);
     if (!file) return;
-    if (file.size > MAX_BYTES) {
+    setErrors([]);
+    setFileName(null);
+    setHtml("");
+    if (file.size > MAX_FILE_BYTES) {
       setErrors(["ファイル全体：ファイルが 1 MiB を超えている"]);
       return;
     }
-    setHtml(await file.text());
+    try {
+      setHtml(new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer()));
+      setFileName(file.name);
+    } catch {
+      setErrors(["ファイル全体：UTF-8 の文字として読めない。UTF-8 で保存し直してください"]);
+    }
   };
 
   const submit = async () => {
@@ -38,6 +45,7 @@ export function ImportPanel() {
       if (res.status === 201 && data.id) {
         dialog.current?.close();
         router.push(`/deck/${data.id}`);
+        router.refresh();
         return;
       }
       setErrors(Array.isArray(data.errors) ? data.errors : [data.error ?? `取り込めませんでした（${res.status}）`]);
@@ -64,11 +72,24 @@ export function ImportPanel() {
           <p className={styles.help}>
             section.dd-page を並べた HTML を、ファイルで選ぶか下に貼り付けます。1 MiB・20 枚まで。
           </p>
-          <input type="file" accept=".html,.htm,text/html" onChange={(e) => onFile(e.target.files?.[0])} data-testid="import-file" />
+          <input
+            type="file"
+            accept=".html,.htm,text/html"
+            onChange={(e) => {
+              void onFile(e.target.files?.[0]);
+              // 直した同じファイルをもう一度選べるように、空に戻す
+              e.target.value = "";
+            }}
+            data-testid="import-file"
+          />
+          {fileName && <p className={styles.help}>選んだファイル：{fileName}</p>}
           <textarea
             className={`field ${styles.code}`}
             value={html}
-            onChange={(e) => setHtml(e.target.value)}
+            onChange={(e) => {
+              setHtml(e.target.value);
+              setFileName(null);
+            }}
             placeholder={'<section class="dd-page">…</section>'}
             aria-label="HTML"
             rows={8}

@@ -2,44 +2,21 @@
 // 使い方: npm run build && npm start のあと、
 //   BASE_URL=http://localhost:3000/ node --env-file=.env.local scripts/check-step5.mjs
 import { readFileSync } from "node:fs";
-import { createClient } from "@libsql/client";
 import { webcrypto as crypto } from "node:crypto";
 import { createRequire } from "node:module";
+import { allowedEmails, db, sessionFor } from "./session.mjs";
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright");
 
 const base = process.env.BASE_URL || "http://localhost:3000/";
-const secret = process.env.BETTER_AUTH_SECRET;
-const db = createClient({ url: process.env.DATABASE_URL || "file:./local.db" });
 const results = [];
 const ok = (name, cond, extra = "") => results.push(`${cond ? "PASS" : "FAIL"} ${name} ${extra}`);
 const NOTES = ["こんにちは。今日は minori space", "画像が出ていることを確かめます", "四隅の目印が欠けない"];
 
-async function sessionCookie(email) {
-  const now = Date.now();
-  const found = await db.execute({ sql: "select id from user where email = ?", args: [email] });
-  let uid = found.rows[0]?.id;
-  if (!uid) {
-    uid = crypto.randomUUID();
-    await db.execute({
-      sql: "insert into user (id, name, email, email_verified, created_at, updated_at) values (?, ?, ?, 1, ?, ?)",
-      args: [uid, "テスト", email, now, now],
-    });
-  }
-  const token = crypto.randomUUID().replace(/-/g, "");
-  await db.execute({
-    sql: "insert into session (id, expires_at, token, created_at, updated_at, user_id) values (?, ?, ?, ?, ?, ?)",
-    args: [crypto.randomUUID(), now + 86400000, token, now, now, uid],
-  });
-  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(token));
-  return encodeURIComponent(`${token}.${Buffer.from(sig).toString("base64")}`);
-}
-
 (async () => {
   const browser = await chromium.launch();
   const owner = await browser.newContext({ viewport: { width: 1280, height: 800 } });
-  await owner.addCookies([{ name: "better-auth.session_token", value: await sessionCookie(process.env.ALLOWED_EMAILS.split(",")[0].trim()), url: base }]);
+  await owner.addCookies([{ name: "better-auth.session_token", value: (await sessionFor(allowedEmails[0])).cookie, url: base }]);
   const anon = await browser.newContext({ viewport: { width: 1280, height: 800 } });
 
   // 資料を取り込む
@@ -129,6 +106,14 @@ async function sessionCookie(email) {
   ok("もう一度リンクにすると新しい URL は開ける", (await status(url2)) === 200);
   ok("もう一度リンクにしたあとの古い URL は 404", (await status(url1)) === 404);
 
+  // ---- 失敗したときに、できたと言わない ----
+  await openShare();
+  await p.route(`**/deck/${id}`, (route) => (route.request().method() === "POST" ? route.abort() : route.continue()));
+  await p.getByRole("button", { name: "自分だけに戻す" }).click();
+  await p.locator("[role=dialog] [role=alert]").waitFor();
+  ok("自分だけに戻せなかったら、リンクがまだ有効だと伝える", (await p.locator("[role=dialog] [role=alert]").innerText()).includes("まだ有効") && (await status(url2)) === 200);
+  await p.unroute(`**/deck/${id}`);
+
   // ---- 作り直す ----
   const url3 = await makeLink();
   ok("作り直したあとの古い URL は 404", (await status(url2)) === 404 && (await status(apiOf(url2))) === 404);
@@ -167,7 +152,7 @@ async function sessionCookie(email) {
 
   // ---- 404 はどれも同じ ----
   const bodies = await Promise.all(
-    [url1, url3, base + "s/" + "A".repeat(43), base + "s/short"].map(async (u) => {
+    [url1, url3, base + "s/" + "A".repeat(43), base + "s/short", base + "s/%E0%A4%A", base + "s/%"].map(async (u) => {
       const r = await anon.request.get(u);
       return `${r.status()} ${await r.text()}`;
     }),
