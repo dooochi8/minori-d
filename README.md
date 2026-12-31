@@ -1,6 +1,26 @@
 # minori space
 
-HTML で書いたスライドを「取り込む → 見る → 発表する → 共有する」ための、自分用の資料ポータルです。学習用のクローンとして、要件定義（DigiRiseDeck風ツール 要件定義 v0.7.1）の Step ごとに作ります。進み具合は GitHub Issues（#1〜#9）で管理しています。
+スライドを「作る → 動きを付ける → 発表する → 共有する」ための、自分用のアプリです。画面で組み立てるほか、AI などが書いた HTML も取り込めます。会社の PowerPoint・PDF から、その会社のスライドの型を作れます。学習用のクローンとして、要件定義（DigiRiseDeck風ツール 要件定義 v0.7.1）の Step ごとに作ります。進み具合は GitHub Issues（#1〜#9）で管理しています。
+
+## 画面で作る（`/deck/[id]/edit`）
+
+- 「新しく作る」で型とはじめのスライドを選ぶ。ひな形は 14 種類（表紙・章の扉・箇条書き・比較・カード・手順・数字・グラフ・表など）
+- 部品（文字・図形・画像・アイコン・表・グラフ・割合の輪）を足し、ドラッグで動かす・大きさを変える・吸い付ける。文字はダブルクリックでその場で直す
+- 動きは 28 種類。「おまかせ」は位置と大きさから出る順番を決める（AI は呼ばない）
+- 直しは自動で保存する。ほかの画面での直しとぶつかったときは、上書きせずに知らせる
+- キー：⌘Z・⇧⌘Z・⌘C・⌘X・⌘V・⌘D・⌘A・矢印（Shift で 10 ずつ）・Delete・Enter（文字を直す）・PageUp/PageDown（前後のスライド）
+
+正本は JSON（`lib/canvas/schema.ts`）で、HTML は編集・見る・発表・共有のどれも `lib/canvas/render.ts` が作ります。色は「主役の色」のような名前で持つので、型を替えると色も替わります。資料は型の写しを持つので、型を直したり消したりしても、作った資料は変わりません。
+
+## 会社の型（`/templates`）
+
+- `.pptx`・`.potx`：テーマの色と書体、マスターとレイアウトの背景・飾り・ロゴ、見出しと本文の場所を読む
+- `.pdf`：ページを描いて、どのページにもある背景・よく使う色・書体・見出しの場所を見つける
+- 見本を見ながら、色・書体・ロゴ・背景・見出しの場所を直して保存する
+
+ファイルはブラウザの中だけで読み、サーバーには送りません。DB に入るのは、できあがった型（色・書体の名前・ロゴと背景の画像・場所）だけです。マスターに書いてある文字（社名など）は型に入ります。スライドの文章は入りませんが、PDF と、写真を敷いた表紙では、背景の絵として表紙の画像が入ります。
+
+読めないもの：EMF・WMF の画像、アニメーション、グラフや表の書式、縦向きの PDF、パスワード付きのファイル。
 
 ## いまできること（Step 1）
 
@@ -19,7 +39,7 @@ HTML で書いたスライドを「取り込む → 見る → 発表する → 
 
 - Google ログイン（Better Auth）。確認済みのメールを、サーバー側の許可リスト（`ALLOWED_EMAILS`）と照らして本人だけ入れる
 - DB は Drizzle ＋ libSQL（手元は `file:./local.db`、Vercel では Turso）
-- ログインしていないと `/login?next=…` に回る。戻り先は `/` と `/deck/…` だけ
+- ログインしていないと `/login?next=…` に回る。戻り先は `/`・`/deck/…`・`/templates` だけ
 - 準備（Google・Turso・Vercel）は `docs/setup-step3.md`
 
 ## いまできること（Step 4）
@@ -47,7 +67,7 @@ npm run dev                  # http://localhost:3000
 npm run build
 ```
 
-ブラウザでの確かめ方は `scripts/check-step*.cjs`（Playwright を使う）と `docs/step*-check.md` にあります。
+ブラウザでの確かめ方は `scripts/check-*`（Playwright を使う）と `docs/step*-check.md` にあります。編集は `scripts/check-editor.mjs`、会社の型は `scripts/check-templates.mjs` です。読み取りの見本（架空の会社）は `tests/fixtures/` にあります。
 
 ## スライドの HTML の約束（要約）
 
@@ -61,6 +81,9 @@ npm run build
 | 場所 | 中身 |
 |---|---|
 | `app/` | 画面（Next.js App Router） |
+| `components/editor/`・`components/templates/` | 編集画面・会社の型の画面 |
+| `lib/canvas/` | 画面で作る資料の形・描く・動き・ひな形・保存 |
+| `lib/brand/` | PowerPoint・PDF から型を読み取る |
 | `components/deck/` | ビューアと 1 枚を描く部品（`SlideFrame`） |
 | `lib/deck/` | HTML をページに分ける処理、共通 CSS、iframe に入れる文書の組み立て |
 | `samples/` | 同梱のサンプル（正しい 5 枚・不正サンプルと理由の表） |
