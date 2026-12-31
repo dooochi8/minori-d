@@ -12,12 +12,16 @@ export function SharePanel({ deckId }: { deckId: string }) {
   const [status, setStatus] = useState<{ active: boolean; expiresAt: string | null } | null>(null);
   const [url, setUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
   useEffect(() => {
     if (!open) return;
     let alive = true;
-    shareStatus(deckId).then((s) => alive && setStatus(s));
+    shareStatus(deckId).then(
+      (s) => alive && setStatus(s),
+      () => alive && setError("共有の状態を読み込めませんでした。開き直してください。"),
+    );
     return () => {
       alive = false;
     };
@@ -25,8 +29,12 @@ export function SharePanel({ deckId }: { deckId: string }) {
 
   const create = () =>
     start(async () => {
-      const link = await createShare(deckId);
-      if (!link) return;
+      setError(null);
+      const link = await createShare(deckId).catch(() => null);
+      if (!link) {
+        setError("リンクを作れませんでした。ページを開き直してから、もう一度お試しください。");
+        return;
+      }
       setUrl(new URL(link.path, window.location.origin).href);
       setCopied(false);
       setStatus({ active: true, expiresAt: link.expiresAt });
@@ -34,15 +42,25 @@ export function SharePanel({ deckId }: { deckId: string }) {
 
   const revoke = () =>
     start(async () => {
-      await revokeShare(deckId);
+      setError(null);
+      const { ok } = await revokeShare(deckId).catch(() => ({ ok: false }));
+      if (!ok) {
+        setError("自分だけに戻せませんでした。リンクはまだ有効です。ページを開き直してから、もう一度お試しください。");
+        return;
+      }
       setUrl(null);
       setStatus({ active: false, expiresAt: null });
     });
 
   const copy = async () => {
     if (!url) return;
-    await navigator.clipboard?.writeText(url).catch(() => {});
-    setCopied(true);
+    setError(null);
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+    } catch {
+      setError("コピーできませんでした。URL を選んでコピーしてください。");
+    }
   };
 
   return (
@@ -78,6 +96,11 @@ export function SharePanel({ deckId }: { deckId: string }) {
               </button>
             )}
           </div>
+          {error && (
+            <p className={styles.shareNote} role="alert">
+              {error}
+            </p>
+          )}
           <p className={styles.shareNote}>
             共有のページには台本は出ません。無効にしても、すでに見た人が保存したものは消せません。
           </p>

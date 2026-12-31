@@ -48,3 +48,6 @@ next-env.d.ts
 *.db-journal
 *.db-wal
 *.db-shm
+
+# 検証の証跡
+/.artifacts/

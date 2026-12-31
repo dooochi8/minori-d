@@ -3,14 +3,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { SLIDE_WIDTH } from "@/lib/deck/types";
 import { SlideFrame } from "./SlideFrame";
+import { SlideLoadError } from "./SlideLoadError";
 import { useSlideStore } from "./useSlideStore";
 import {
   formatElapsed,
   isPlainKey,
-  pageFromHash,
   useAnimationsSetting,
   useElapsed,
   useFitScale,
+  usePage,
   usePresentChannel,
   useSessionStorageValue,
 } from "./hooks";
@@ -45,8 +46,8 @@ function newSessionId(): string {
 
 export function DeckViewer({ deckId, title, outline, backHref, account, share, slideEndpoint, shared = false }: Props) {
   const total = outline.length;
-  const { store, ensure } = useSlideStore(deckId, { endpoint: slideEndpoint, notes: !shared });
-  const [page, setPage] = useState(1);
+  const { store, failed, ensure } = useSlideStore(deckId, { endpoint: slideEndpoint, notes: !shared });
+  const [page, show] = usePage(total);
   const [notesOpen, setNotesOpen] = useState(false);
   const [tab, setTab] = useState<"toc" | "thumbs">("toc");
   const [presenter, setPresenter] = useState(false);
@@ -60,7 +61,6 @@ export function DeckViewer({ deckId, title, outline, backHref, account, share, s
   const [elapsed, resetElapsed] = useElapsed(presenter);
 
   const fullscreenRef = useRef<HTMLDivElement>(null);
-  const projectorRef = useRef<Window | null>(null);
   const pageRef = useRef(page);
   useEffect(() => {
     pageRef.current = page;
@@ -70,30 +70,10 @@ export function DeckViewer({ deckId, title, outline, backHref, account, share, s
   // 投影用の画面から「いまのページは？」と聞かれたら答え、送られたらそろえる
   const post = usePresentChannel(deckId, sessionId, (msg, reply) => {
     if (msg.type === "hello") reply({ type: "page", page: pageRef.current });
-    if (msg.type === "page") {
-      const next = Math.min(Math.max(msg.page, 1), total);
-      setPage(next);
-      if (window.location.hash !== `#${next}`) history.replaceState(null, "", `#${next}`);
-    }
+    if (msg.type === "page") show(msg.page);
   });
 
-  const goTo = useCallback(
-    (n: number) => {
-      const next = Math.min(Math.max(n, 1), total);
-      setPage(next);
-      if (window.location.hash !== `#${next}`) history.replaceState(null, "", `#${next}`);
-      post({ type: "page", page: next });
-    },
-    [total, post],
-  );
-
-  // 開いた直後と、URL の #番号 が手で変えられたとき
-  useEffect(() => {
-    const sync = () => setPage(pageFromHash(window.location.hash, total));
-    sync();
-    window.addEventListener("hashchange", sync);
-    return () => window.removeEventListener("hashchange", sync);
-  }, [total]);
+  const goTo = useCallback((n: number) => post({ type: "page", page: show(n) }), [show, post]);
 
   useEffect(() => {
     const onChange = () =>
@@ -126,7 +106,6 @@ export function DeckViewer({ deckId, title, outline, backHref, account, share, s
       setPopupBlocked(true);
       return;
     }
-    projectorRef.current = win;
     setPopupBlocked(false);
   }, [deckId, sessionId, presenter, resetElapsed]);
 
@@ -192,6 +171,7 @@ export function DeckViewer({ deckId, title, outline, backHref, account, share, s
   const current = currentMeta ? { ...currentMeta, ...store[page] } : undefined;
   const nextMeta = outline[page];
   const next = nextMeta ? { ...nextMeta, ...store[page + 1] } : undefined;
+  const notesEmpty = store[page] ? "台本はありません" : failed.has(page) ? "台本を読み込めませんでした" : "読み込んでいます…";
   const thumbScale = THUMB_WIDTH / SLIDE_WIDTH;
 
   const stage = (
@@ -210,6 +190,7 @@ export function DeckViewer({ deckId, title, outline, backHref, account, share, s
             animate={animate}
           />
         )}
+        {failed.has(page) && <SlideLoadError onRetry={() => ensure(page)} />}
       </div>
     </div>
   );
@@ -346,7 +327,7 @@ export function DeckViewer({ deckId, title, outline, backHref, account, share, s
                 </p>
               ) : (
                 <p className={styles.notesEmpty} data-testid="presenter-notes">
-                  台本はありません
+                  {notesEmpty}
                 </p>
               )}
             </section>
@@ -441,7 +422,7 @@ export function DeckViewer({ deckId, title, outline, backHref, account, share, s
               {current?.notes ? (
                 <p className={styles.notesText}>{current.notes}</p>
               ) : (
-                <p className={styles.notesEmpty}>台本はありません</p>
+                <p className={styles.notesEmpty}>{notesEmpty}</p>
               )}
             </section>
           )}

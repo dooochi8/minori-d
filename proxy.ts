@@ -1,12 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getSessionCookie } from "better-auth/cookies";
+import { SHARED_HEADERS } from "@/lib/deck/share-headers";
 import { resolveShareToken } from "@/lib/deck/share-token";
-
-const SHARED_HEADERS = {
-  "Cache-Control": "no-store",
-  "Referrer-Policy": "no-referrer",
-  "X-Robots-Tag": "noindex, nofollow",
-};
 
 const NOT_FOUND_HTML =
   '<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><meta name="robots" content="noindex">' +
@@ -24,7 +19,7 @@ export async function proxy(request: NextRequest) {
 
   const shared = /^\/s\/([^/]+)$/.exec(pathname);
   if (shared) {
-    const ok = await resolveShareToken(decodeURIComponent(shared[1]));
+    const ok = await resolveShareToken(shared[1]);
     if (ok) return NextResponse.next();
     return new NextResponse(NOT_FOUND_HTML, {
       status: 404,

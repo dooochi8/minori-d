@@ -11,11 +11,11 @@ export const metadata: Metadata = {
 
 async function ProtectedProjector({ searchParams }: { searchParams: PageProps<"/present">["searchParams"] }) {
   const user = await requireUser("/");
-  const { deck: deckId } = await searchParams;
+  const { deck: deckId, session } = await searchParams;
   if (typeof deckId !== "string") notFound();
   const deck = await getDeckOutline(user.id, deckId);
   if (!deck) notFound();
-  return <Projector deckId={deck.id} outline={deck.slides} />;
+  return <Projector deckId={deck.id} sessionId={typeof session === "string" ? session : null} outline={deck.slides} />;
 }
 
 export default function PresentPage(props: PageProps<"/present">) {

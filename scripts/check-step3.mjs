@@ -2,40 +2,15 @@
 // DB にユーザーとセッションを直接入れ、Better Auth と同じ署名のクッキーを作って「ログインした状態」を作る。
 // 使い方: .env.local を用意し npm run db:migrate && npm run build && npm start のあと、
 //   BASE_URL=http://localhost:3000/ node --env-file=.env.local scripts/check-step3.mjs
-import { createClient } from "@libsql/client";
-import { webcrypto as crypto } from "node:crypto";
 import { createRequire } from "node:module";
+import { allowedEmails, sessionFor } from "./session.mjs";
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
 
 const base = process.env.BASE_URL || "http://localhost:3000/";
-const secret = process.env.BETTER_AUTH_SECRET;
-const allowed = (process.env.ALLOWED_EMAILS || "").split(",")[0].trim();
-const db = createClient({ url: process.env.DATABASE_URL || "file:./local.db" });
+const [allowed] = allowedEmails;
 const results = [];
 const ok = (name, cond, extra = "") => results.push(`${cond ? "PASS" : "FAIL"} ${name} ${extra}`);
-
-async function sign(value) {
-  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(value));
-  return encodeURIComponent(`${value}.${Buffer.from(sig).toString("base64")}`);
-}
-
-async function makeSession(email, verified) {
-  const now = Date.now();
-  const uid = crypto.randomUUID();
-  await db.execute({ sql: "delete from user where email = ?", args: [email] });
-  await db.execute({
-    sql: "insert into user (id, name, email, email_verified, created_at, updated_at) values (?, ?, ?, ?, ?, ?)",
-    args: [uid, "テスト", email, verified ? 1 : 0, now, now],
-  });
-  const token = crypto.randomUUID().replace(/-/g, "");
-  await db.execute({
-    sql: "insert into session (id, expires_at, token, created_at, updated_at, user_id) values (?, ?, ?, ?, ?, ?)",
-    args: [crypto.randomUUID(), now + 86400000, token, now, now, uid],
-  });
-  return sign(token);
-}
 
 async function contextWith(browser, cookieValue) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
@@ -80,7 +55,7 @@ async function contextWith(browser, cookieValue) {
     ["許可リストにないアカウント", "stranger@example.com", true],
     ["メールが確認されていないアカウント", allowed, false],
   ]) {
-    const ctx = await contextWith(browser, await makeSession(email, verified));
+    const ctx = await contextWith(browser, (await sessionFor(email, { verified })).cookie);
     const page = await ctx.newPage();
     const res = await ctx.request.get(base + "deck/sample", { maxRedirects: 0 });
     ok(`${label}：資料の中身は返らない`, !(await res.text()).includes("HTML で書くスライド"));
@@ -91,7 +66,7 @@ async function contextWith(browser, cookieValue) {
   }
 
   // ---- 許可されたアカウント ----
-  const ctx = await contextWith(browser, await makeSession(allowed, true));
+  const ctx = await contextWith(browser, (await sessionFor(allowed)).cookie);
   const page = await ctx.newPage();
   await page.goto(base + "deck/sample");
   await page.waitForSelector("main iframe");
@@ -128,6 +103,9 @@ async function contextWith(browser, cookieValue) {
   // 許可されないエラーの表示
   await page.goto(base + "login?error=NOT_ALLOWED");
   ok("許可されないときは「入れません」と出す", (await page.getByTestId("login-error").innerText()).includes("入れません"));
+
+  await page.goto(base + "login?error=constructor");
+  ok("知らないエラーの名前でもログイン画面が出る", (await page.getByTestId("login-error").innerText()).includes("ログインできませんでした"));
 
   await browser.close();
   console.log(results.join("\n"));

@@ -119,3 +119,32 @@ describe("ログインのあとの戻り先", () => {
     ["/deck/../settings", "/"],
   ])("%s → %s", (next, want) => expect(safeNextPath(next)).toBe(want));
 });
+
+describe("書いたものを黙って変えない", () => {
+  it("台本と目次の全角の空白は残し、HTML の改行や連続した空白だけをまとめる", () => {
+    const r = validateDeckHtml(page("<h1>第1章　概要</h1><aside class=\"dd-notes\">\n  　一段落目です。<br>　山田　太郎  です。\n</aside>"));
+    expect(r).toMatchObject({ ok: true, slides: [{ title: "第1章　概要", notes: "　一段落目です。\n　山田　太郎 です。" }] });
+  });
+
+  it.each([
+    ["表の外の td", '<tr onclick="x"><td style="x">消える</td></tr>', "tr・td"],
+    ["表の外の caption", "<caption>消える</caption>", "caption"],
+    ["frame", '<frame src="https://example.com">', "frame"],
+  ])("%s は、消さずに断る", (_name, body, tag) => {
+    const r = validateDeckHtml(page(`<h2>x</h2>${body}`));
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.errors.map((e) => e.reason).join()).toContain(tag);
+  });
+
+  it("tbody を書かない表と、閉じ忘れのない入れ子はそのまま通る", () => {
+    expect(validateDeckHtml(page("<table><tr><td>1</td></tr></table><p><em>a<strong>b</strong></em></p>")).ok).toBe(true);
+  });
+
+  it("入れ子が深すぎるときは、理由をつけて断る", () => {
+    const nest = (n: number) => page("<div>".repeat(n) + "x" + "</div>".repeat(n));
+    expect(validateDeckHtml(nest(50)).ok).toBe(true);
+    const r = validateDeckHtml(nest(20000));
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.errors[0].reason).toContain("入れ子");
+  });
+});
