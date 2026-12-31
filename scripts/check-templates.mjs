@@ -30,7 +30,8 @@ const templates = async () => (await (await ctx.request.get(`${base}/api/templat
 const mark = `確かめ用 ${Date.now()}`;
 
 try {
-  await page.goto(`${base}/templates`);
+  // 画面が動き出す前にファイルを渡すと、受け取られない
+  await page.goto(`${base}/templates`, { waitUntil: "networkidle" });
   await shot("templates");
   for (const [kind, file] of [["PowerPoint", "sample-brand.pptx"], ["PDF", "sample-brand.pdf"]]) {
     await page.getByTestId("brand-file").setInputFiles(fixture(file));
@@ -63,7 +64,7 @@ try {
   await shot("made-with-template");
   step("その型で資料を作れる");
 
-  await page.goto(`${base}/templates`);
+  await page.goto(`${base}/templates`, { waitUntil: "networkidle" });
   for (const t of (await templates()).filter((x) => x.name.startsWith(mark))) {
     const card = page.locator(`[data-template-id="${t.id}"]`);
     await card.getByRole("button", { name: "消す" }).click();
