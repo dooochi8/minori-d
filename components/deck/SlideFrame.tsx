@@ -13,6 +13,7 @@ type Props = {
   loading?: "eager" | "lazy";
   /** 浮き出しを動かすか（サムネイルでは動かさない） */
   animate?: boolean;
+  onLoad?: () => void;
 };
 
 /**
@@ -20,7 +21,7 @@ type Props = {
  * 1280×720 CSS px で組み、transform で縦横同じ比率に縮める（文字の折り返しは変わらない）。
  * iframe は sandbox（権限なし）で隔離し、クリックと Tab の移動の対象から外す。
  */
-export function SlideFrame({ html, scale, title, loading = "eager", animate = false }: Props) {
+export function SlideFrame({ html, scale, title, loading = "eager", animate = false, onLoad }: Props) {
   const srcDoc = useMemo(() => buildSlideSrcDoc(html, { animate }), [html, animate]);
   return (
     <div className={styles.frameBox} style={{ width: SLIDE_WIDTH * scale, height: SLIDE_HEIGHT * scale }}>
@@ -32,6 +33,7 @@ export function SlideFrame({ html, scale, title, loading = "eager", animate = fa
         tabIndex={-1}
         aria-hidden="true"
         loading={loading}
+        onLoad={onLoad}
         width={SLIDE_WIDTH}
         height={SLIDE_HEIGHT}
         style={{ transform: `scale(${scale})` }}

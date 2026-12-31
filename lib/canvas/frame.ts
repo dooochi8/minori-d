@@ -1,4 +1,5 @@
 import { SLIDE_HEIGHT, SLIDE_WIDTH } from "@/lib/deck/types";
+import { CELL, LINE_HEIGHT, LIST, SAID } from "./metrics";
 import type { El, ElOf, SlideDoc } from "./schema";
 
 type TextEl = ElOf<"text"> | ElOf<"shape">;
@@ -20,17 +21,17 @@ function linesIn(s: string, fs: number, width: number): number {
 function overflow(e: El): { up: number; down: number } {
   if (e.t === "table") {
     const height = e.rows.reduce((sum, row) => {
-      const width = e.w / row.length - e.fs * 1.6;
-      return sum + (Math.max(...row.map((cell) => linesIn(cell, e.fs, width))) * 1.5 + 1) * e.fs;
+      const width = e.w / row.length - e.fs * CELL.x * 2;
+      return sum + (Math.max(...row.map((cell) => linesIn(cell, e.fs, width))) * LINE_HEIGHT.body + CELL.y * 2) * e.fs;
     }, 0);
     return { up: 0, down: Math.max(0, height - e.h) };
   }
   if ((e.t !== "text" && e.t !== "shape") || !e.s) return { up: 0, down: 0 };
   const { va, big } = textLayout(e);
-  const pad = e.t === "shape" ? { x: 40, y: 24 } : { x: 0, y: 0 };
-  const gaps = e.t === "text" && e.list ? (e.s.split("\n").length - 1) * e.fs * 0.45 : 0;
-  const indent = e.t === "text" && e.list ? e.fs * 1.15 : 0;
-  const height = linesIn(e.s, e.fs, e.w - pad.x - indent) * e.fs * (big ? 1.3 : 1.5) + gaps + pad.y;
+  const pad = e.t === "shape" ? { x: SAID.x * 2, y: SAID.y * 2 } : { x: 0, y: 0 };
+  const gaps = e.t === "text" && e.list ? (e.s.split("\n").length - 1) * e.fs * LIST.gap : 0;
+  const indent = e.t === "text" && e.list ? e.fs * LIST.indent : 0;
+  const height = linesIn(e.s, e.fs, e.w - pad.x - indent) * e.fs * (big ? LINE_HEIGHT.big : LINE_HEIGHT.body) + gaps + pad.y;
   const over = Math.max(0, height - e.h);
   return va === "top" ? { up: 0, down: over } : va === "bottom" ? { up: over, down: 0 } : { up: over / 2, down: over / 2 };
 }

@@ -442,6 +442,19 @@
   font-size: 12px;
   color: var(--ink-soft);
 }
+.exportBlock {
+  display: grid;
+  gap: 8px;
+}
+.exportCheck input {
+  accent-color: var(--accent);
+}
+.exportCheck {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
 .editLink {
   display: inline-flex;
   align-items: center;

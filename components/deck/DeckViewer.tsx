@@ -30,6 +30,7 @@ type Props = {
   account?: React.ReactNode;
   /** ヘッダーに置く共有のボタン（持ち主の画面だけ） */
   share?: React.ReactNode;
+  exporter?: React.ReactNode;
   /** 本文を取る先（既定は持ち主用の API） */
   slideEndpoint?: string;
   /** 共有のページ：台本・発表者ツールを出さない */
@@ -46,7 +47,7 @@ function newSessionId(): string {
     : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 }
 
-export function DeckViewer({ deckId, title, outline, backHref, editHref, account, share, slideEndpoint, shared = false }: Props) {
+export function DeckViewer({ deckId, title, outline, backHref, editHref, account, share, exporter, slideEndpoint, shared = false }: Props) {
   const total = outline.length;
   const { store, failed, ensure } = useSlideStore(deckId, { endpoint: slideEndpoint, notes: !shared });
   const [page, show] = usePage(total);
@@ -356,6 +357,7 @@ export function DeckViewer({ deckId, title, outline, backHref, editHref, account
             編集
           </a>
         )}
+        {exporter}
         {share}
         {account}
       </header>
