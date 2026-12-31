@@ -21,22 +21,28 @@ beforeAll(async () => {
 });
 
 /** 名前・型と、全部のスライド */
-async function read(owner: string, id: string, maxBytes?: number) {
-  const head = await store.getCanvasHead(owner, id);
-  if (!head) return null;
-  const pages = [];
-  for (let from: number | null = 0; from !== null; from = pages.at(-1)!.next) pages.push((await store.getCanvasPage(owner, id, from, maxBytes))!);
-  return { ...head, pages: pages.length, slides: pages.flatMap((p) => p.slides) };
+async function read(id: string, maxBytes?: number) {
+  const head = await store.getCanvasHead("me", id);
+  if (!head) throw new Error("資料が読めない");
+  const slides = [];
+  let pages = 0;
+  for (let from: number | null = 0; from !== null; pages++) {
+    const page = await store.getCanvasPage("me", id, from, maxBytes);
+    if (!page) throw new Error("スライドが読めない");
+    slides.push(...page.slides);
+    from = page.next;
+  }
+  return { ...head, pages, slides };
 }
 const make = () => store.createCanvasDeck("me", "資料", DEFAULT_THEME, [buildSlide("cover", DEFAULT_THEME), buildSlide("cards", DEFAULT_THEME)]);
 
 test("直したスライドだけを送って、並べ替え・削除もできる", async () => {
   const id = await make();
-  const { slides } = (await read("me", id))!;
+  const { slides } = await read(id);
   const added = buildSlide("table", DEFAULT_THEME);
   const res = await store.saveCanvasDeck("me", id, { rev: 0, title: "新しい名前", slides: [added], order: [added.id, slides[0].id] });
   expect(res).toMatchObject({ ok: true, rev: 1 });
-  const after = (await read("me", id))!;
+  const after = await read(id);
   expect(after.title).toBe("新しい名前");
   expect(after.slides.map((s) => s.id)).toEqual([added.id, slides[0].id]);
 });
@@ -45,7 +51,7 @@ test("古い画面からの保存は断り、中身は変わらない", async ()
   const id = await make();
   await store.saveCanvasDeck("me", id, { rev: 0, title: "先に保存", slides: [] });
   expect(await store.saveCanvasDeck("me", id, { rev: 0, title: "あとから", slides: [] })).toEqual({ ok: false, reason: "conflict" });
-  expect((await read("me", id))!.title).toBe("先に保存");
+  expect((await read(id)).title).toBe("先に保存");
 });
 
 test("同じ保存が 2 回届いても、1 回だけ書いて同じ版を返す", async () => {
@@ -58,22 +64,22 @@ test("同じ保存が 2 回届いても、1 回だけ書いて同じ版を返す
 
 test("並びに知らないスライドがあれば、全部取り消す", async () => {
   const id = await make();
-  const before = (await read("me", id))!;
+  const before = await read(id);
   expect(await store.saveCanvasDeck("me", id, { rev: 0, title: "だめ", slides: [], order: ["nothing"] })).toMatchObject({ ok: false });
-  expect(await read("me", id)).toEqual(before);
+  expect(await read(id)).toEqual(before);
 });
 
 test("大きい資料は、何回かに分けて全部読める", async () => {
   const id = await make();
-  const whole = (await read("me", id))!;
-  const split = (await read("me", id, 10))!;
+  const whole = await read(id);
+  const split = await read(id, 10);
   expect([whole.pages, split.pages]).toEqual([1, 2]);
   expect(split.slides).toEqual(whole.slides);
 });
 
 test("文字のないスライドの名前は、並べ替えたあとの番号になる", async () => {
   const id = await make();
-  const { slides } = (await read("me", id))!;
+  const { slides } = await read(id);
   const empty = { ...buildSlide("blank", DEFAULT_THEME), els: [] };
   await store.saveCanvasDeck("me", id, { rev: 0, slides: [empty], order: [slides[0].id, slides[1].id, empty.id] });
   expect((await readOutline(id, "canvas")).at(-1)).toEqual({ index: 3, title: "ページ 3" });

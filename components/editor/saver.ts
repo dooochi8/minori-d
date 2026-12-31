@@ -18,15 +18,17 @@ const titleOf = (s: Snapshot) => s.title.trim() || "無題の資料";
 
 /** 変わったスライドを、1 回に送れる大きさに分ける */
 export function chunk(slides: SlideDoc[], max = CHUNK_CHARS): SlideDoc[][] {
-  const chunks: SlideDoc[][] = [[]];
+  let current: SlideDoc[] = [];
+  const chunks = [current];
   let size = 0;
   for (const s of slides) {
     const n = JSON.stringify(s).length;
-    if (size + n > max && chunks.at(-1)!.length) {
-      chunks.push([]);
+    if (size + n > max && current.length) {
+      current = [];
+      chunks.push(current);
       size = 0;
     }
-    chunks.at(-1)!.push(s);
+    current.push(s);
     size += n;
   }
   return chunks;

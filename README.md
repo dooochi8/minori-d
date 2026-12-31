@@ -1,6 +1,6 @@
 # minori space
 
-スライドを「作る → 動きを付ける → 発表する → 共有する」ための、自分用のアプリです。画面で組み立てるほか、AI などが書いた HTML も取り込めます。会社の PowerPoint・PDF から、その会社のスライドの型を作れます。学習用のクローンとして、要件定義（DigiRiseDeck風ツール 要件定義 v0.7.1）の Step ごとに作ります。進み具合は GitHub Issues（#1〜#9）で管理しています。
+スライドを「作る → 動きを付ける → 発表する → 共有する」ための、自分用のアプリです。画面で組み立てるほか、AI などが書いた HTML も取り込めます。会社の PowerPoint・PDF から、その会社のスライドの型を作れます。学習用のクローンとして、要件定義（DigiRiseDeck風ツール 要件定義 v0.7.1）の Step ごとに作ります。進み具合は Linear のプロジェクト「minori space」で管理しています。
 
 ## 画面で作る（`/deck/[id]/edit`）
 
@@ -47,7 +47,7 @@
 - `/` が自分の資料の一覧（カードにタイトル・枚数・更新日）。アーカイブで外す・戻す
 - 「HTML を取り込む」でファイルを選ぶか貼り付ける（1 MiB・20 枚まで）。約束に合わないときは「3 ページ目：タグ script は使えない」のように理由が出る
 - 資料のページは `/deck/[id]`。本文はページごとに取ってくる。同梱のサンプルは `/deck/sample`
-- 検査の単体テストは `npm test`
+- 検査の単体テストは `pnpm test`
 
 ## いまできること（Step 5）
 
@@ -57,17 +57,18 @@
 
 ## 動かし方
 
-Node.js 24 LTS を使います（`.nvmrc`）。
+Node.js 24 LTS（`.nvmrc`）と pnpm 11 を使います。検査と進め方は [docs/development.md](docs/development.md)、エージェント向けのルールは [AGENTS.md](AGENTS.md) にあります。
 
 ```sh
-npm ci
+corepack enable
+pnpm install --frozen-lockfile
 cp .env.example .env.local   # 中身を埋める（docs/setup-step3.md）
-npm run db:migrate           # local.db に表を作る
-npm run dev                  # http://localhost:3000
-npm run build
+pnpm db:migrate              # local.db に表を作る
+pnpm dev                     # http://localhost:3000
+pnpm build
 ```
 
-ブラウザでの確かめ方は `scripts/check-*`（Playwright を使う）と `docs/step*-check.md` にあります。編集は `scripts/check-editor.mjs`、会社の型は `scripts/check-templates.mjs` です。読み取りの見本（架空の会社）は `tests/fixtures/` にあります。
+変更のあとは `pnpm verify`（lint・型・試験・build）と `pnpm drive`（ブラウザでの通し確認）を回します。Step ごとの記録は `docs/step*-check.md` にあります。読み取りの見本（架空の会社）は `tests/fixtures/` にあります。
 
 ## スライドの HTML の約束（要約）
 
@@ -87,4 +88,5 @@ npm run build
 | `components/deck/` | ビューアと 1 枚を描く部品（`SlideFrame`） |
 | `lib/deck/` | HTML をページに分ける処理、共通 CSS、iframe に入れる文書の組み立て |
 | `samples/` | 同梱のサンプル（正しい 5 枚・不正サンプルと理由の表） |
-| `scripts/` | 確かめ方のスクリプト |
+| `scripts/` | 検査と、確かめ方のスクリプト |
+| `.agents/skills/` | 開発で使うスキル（pstack など。[一覧](docs/skills.md)） |

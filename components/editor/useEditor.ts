@@ -38,7 +38,10 @@ export function useEditor(deck: CanvasDeck) {
 
   const undo = useCallback(() => {
     merge.current = null;
-    setState((s) => (s.past.length ? { now: s.past.at(-1)!, past: s.past.slice(0, -1), future: [s.now, ...s.future] } : s));
+    setState((s) => {
+      const previous = s.past.at(-1);
+      return previous ? { now: previous, past: s.past.slice(0, -1), future: [s.now, ...s.future] } : s;
+    });
   }, []);
   const redo = useCallback(() => {
     merge.current = null;

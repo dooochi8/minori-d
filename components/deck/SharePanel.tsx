@@ -9,7 +9,7 @@ const dateFmt = new Intl.DateTimeFormat("ja-JP", { timeZone: "Asia/Tokyo", dateS
 /** 持ち主用の共有の画面。公開範囲は「自分だけ」と「リンクを知っている人」の 2 段 */
 export function SharePanel({ deckId }: { deckId: string }) {
   const [open, setOpen] = useState(false);
-  const [status, setStatus] = useState<{ active: boolean; expiresAt: string | null } | null>(null);
+  const [status, setStatus] = useState<Awaited<ReturnType<typeof shareStatus>>>(null);
   const [url, setUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -74,7 +74,7 @@ export function SharePanel({ deckId }: { deckId: string }) {
             {status === null
               ? "読み込んでいます…"
               : status.active
-                ? `リンクを知っている人が見られます（期限：${dateFmt.format(new Date(status.expiresAt!))}）`
+                ? `リンクを知っている人が見られます（期限：${dateFmt.format(new Date(status.expiresAt))}）`
                 : "自分だけ（共有していません）"}
           </p>
           {url && (

@@ -5,7 +5,6 @@ import styles from "./shell.module.css";
 export function Brand({ href = "/" }: { href?: string }) {
   return (
     <a className={styles.brand} href={href} aria-label="minori space のホーム">
-      {/* eslint-disable-next-line @next/next/no-img-element -- 小さな固定の画像で、最適化は要らない */}
       <img src="/brand/minori-mark.webp" width={36} height={32} alt="" />
       <span>minori space</span>
     </a>

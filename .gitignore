@@ -54,3 +54,9 @@ next-env.d.ts
 
 # 検証の証跡
 /.artifacts/
+
+# Python
+__pycache__/
+
+# pstack の担当ごとのモデル設定（個人用）
+.pstack-models.md

@@ -19,7 +19,7 @@ export async function shareStatus(id: string) {
   const user = await getCurrentUser();
   if (!user || typeof id !== "string") return null;
   const status = await getShareStatus(user.id, id);
-  return status ? { active: status.active, expiresAt: status.expiresAt?.toISOString() ?? null } : null;
+  return status?.active ? { active: true as const, expiresAt: status.expiresAt.toISOString() } : status;
 }
 
 /** 共有リンクを作る（作り直す）。URL の全部を見せるのはこの返事のときだけ */

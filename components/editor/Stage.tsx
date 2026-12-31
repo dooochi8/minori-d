@@ -56,7 +56,6 @@ export function Stage({ doc, theme, page, selected, onSelect, onRects, editing, 
   const [fitRef, scale] = useFitScale();
   const hostRef = useRef<HTMLDivElement>(null);
   const layerRef = useRef<HTMLDivElement | null>(null);
-  const overlayRef = useRef<HTMLDivElement>(null);
   const [live, setLive] = useState<Map<string, Rect> | null>(null);
   const [guides, setGuides] = useState<{ x: number | null; y: number | null }>({ x: null, y: null });
   const [marquee, setMarquee] = useState<Rect | null>(null);
@@ -127,8 +126,8 @@ export function Stage({ doc, theme, page, selected, onSelect, onRects, editing, 
     wasEditing.current = editing;
   }, [editing, grow]);
 
-  const point = (e: { clientX: number; clientY: number }) => {
-    const box = overlayRef.current!.getBoundingClientRect();
+  const point = (e: React.PointerEvent) => {
+    const box = e.currentTarget.getBoundingClientRect();
     return { x: (e.clientX - box.left) / scale, y: (e.clientY - box.top) / scale };
   };
 
@@ -285,7 +284,7 @@ export function Stage({ doc, theme, page, selected, onSelect, onRects, editing, 
         {playing ? (
           <button type="button" className={styles.playCover} onClick={onStop} aria-label="再生を止める" />
         ) : (
-          <div data-testid="stage-overlay" ref={overlayRef} className={styles.overlay} onPointerDown={startMarquee}>
+          <div data-testid="stage-overlay" className={styles.overlay} onPointerDown={startMarquee}>
             {doc.els.map((e) => (
               <div
                 key={e.id}

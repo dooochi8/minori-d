@@ -2,20 +2,34 @@
   "name": "minori-space",
   "version": "0.1.0",
   "private": true,
+  "packageManager": "pnpm@11.19.0",
+  "engines": {
+    "node": ">=24.0.0 <25",
+    "pnpm": ">=11.19.0 <12"
+  },
   "scripts": {
+    "prepare": "node scripts/install-git-hooks.mjs",
     "predev": "node scripts/copy-pdfjs.mjs",
     "dev": "next dev",
     "prebuild": "node scripts/copy-pdfjs.mjs",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint",
+    "lint": "oxlint --deny-warnings .",
     "typecheck": "next typegen && tsc --noEmit",
+    "check:harness": "node scripts/harness-check.mjs",
+    "check:mistakes": "node scripts/mistakes-check.mjs",
+    "check:skills": "bash scripts/sync-skills.sh --check && python3 -B scripts/check_pstack.py",
+    "check:pre-push": "node scripts/pre-push.mjs",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "test": "vitest run"
+    "test": "pnpm test:app && pnpm test:harness",
+    "test:app": "vitest run",
+    "test:harness": "node --test tests/harness/*.test.mjs",
+    "drive": "node scripts/drive.mjs",
+    "verify": "pnpm lint && pnpm check:harness && pnpm check:mistakes && pnpm check:skills && pnpm typecheck && pnpm test && pnpm build"
   },
   "dependencies": {
-    "@fontsource-variable/outfit": "^6.0.1",
+    "@fontsource-variable/outfit": "^6.0.0",
     "@fontsource/zen-kaku-gothic-new": "^6.0.1",
     "@libsql/client": "^0.18.0",
     "better-auth": "^1.7.30",
@@ -35,14 +49,10 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "drizzle-kit": "^0.31.11",
-    "eslint": "^10",
-    "eslint-config-next": "16.5.2",
     "jsdom": "^31.3.0",
+    "oxlint": "^1.83.0",
     "typescript": "^5",
     "vite-tsconfig-paths": "^6.1.1",
     "vitest": "^5.1.2"
-  },
-  "engines": {
-    "node": ">=24 <25"
   }
 }

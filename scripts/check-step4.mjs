@@ -1,6 +1,5 @@
 // Step 4 の確かめ方（要件定義 4-2）を試す。取り込み・保存・一覧・アーカイブ・ページ単位の読み出し。
-// 使い方: npm run build && npm start のあと、
-//   BASE_URL=http://localhost:3000/ node --env-file=.env.local scripts/check-step4.mjs
+// 使い方: pnpm drive step4
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -205,7 +204,7 @@ const counts = async (uid) => {
     ok("ほかの人の一覧には出ない", (await op.locator(`[data-deck-id="${deckId}"]`).count()) === 0);
     await oc.close();
   } else {
-    results.push("SKIP ほかの人の確認（ALLOWED_EMAILS に 2 つ目のメールがない）");
+    results.push("FAIL ほかの人の確認（ALLOWED_EMAILS に 2 つ目のメールがない）");
   }
 
   await browser.close();

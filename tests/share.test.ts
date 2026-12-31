@@ -62,7 +62,7 @@ test("作り直すと古いリンクは無効になり、新しいリンクだ�
   const { id, token } = await shared();
   const next = await share.createShareLink("me", id);
   expect(await share.getSharedDeck(token)).toBeNull();
-  expect(await share.getSharedDeck(next!.token)).not.toBeNull();
+  expect(await share.getSharedDeck(next?.token ?? "")).not.toBeNull();
 });
 
 test("自分だけに戻すと、本文も目次も開けない", async () => {

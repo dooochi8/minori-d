@@ -31,8 +31,8 @@ describe("PowerPoint を読む", () => {
     expect(theme.colors).toMatchObject({ bg: "#FFFFFF", ink: "#18343C", accent: "#007A5E", accent2: "#F2A61E" });
     expect(theme.fonts).toEqual({ heading: "Noto Sans JP", body: "Noto Sans JP" });
     // ロゴ：右上、幅 1.7 インチ
-    expect(theme.logo!.x).toBeCloseTo(1075, 0);
-    expect(theme.logo!.w).toBeCloseTo(163, 0);
+    expect(theme.logo?.x).toBeCloseTo(1075, 0);
+    expect(theme.logo?.w).toBeCloseTo(163, 0);
     const { cover, section, content } = theme.masters;
     expect([cover.logo, section.logo, content.logo]).toEqual([false, false, true]);
     // 28pt の見出しは、1280×720 では約 37px
@@ -121,8 +121,8 @@ describe("PDF の計算", () => {
   test("6 割以上のページにある絵だけを残す", () => {
     const band: [number, number[]] = [0, [0, 122, 94]];
     const out = commonPicture([page([band, [5, [9, 9, 9]]]), page([band]), page([band, [7, [200, 0, 0]]])], [255, 255, 255]);
-    expect([...out.slice(0, 3)]).toEqual([0, 122, 94]);
-    expect([...out.slice(20, 23)]).toEqual([255, 255, 255]);
+    expect(Array.from(out.slice(0, 3))).toEqual([0, 122, 94]);
+    expect(Array.from(out.slice(20, 23))).toEqual([255, 255, 255]);
     expect(isFlat(out, [255, 255, 255])).toBe(false);
     expect(isFlat(page([]), [255, 255, 255])).toBe(true);
   });

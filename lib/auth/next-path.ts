@@ -14,7 +14,7 @@ export function safeNextPath(next: string | null | undefined): string {
   }
   if (url.origin !== ORIGIN) return "/";
   // バックスラッシュや制御文字を含むものは、ブラウザの解き方の違いを避けるため断る
-  if (/[\\\u0000-\u001f]/.test(next)) return "/";
+  if ([...next].some((c) => c === "\\" || c < " ")) return "/";
   const path = url.pathname;
   const allowed = path === "/" || path === "/templates" || /^\/deck\/[A-Za-z0-9_-]+(\/edit)?$/.test(path);
   return allowed ? path + url.search : "/";

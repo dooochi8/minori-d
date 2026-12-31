@@ -57,8 +57,10 @@ beforeEach(() => {
 });
 
 const read = async (id: string): Promise<Snapshot> => {
-  const { title, theme } = (await store.getCanvasHead("me", id))!;
-  return { title, theme, slides: (await store.getCanvasPage("me", id, 0))!.slides };
+  const head = await store.getCanvasHead("me", id);
+  const page = await store.getCanvasPage("me", id, 0);
+  if (!head || !page) throw new Error("資料が読めない");
+  return { title: head.title, theme: head.theme, slides: page.slides };
 };
 const count = async () => (await listDecks("me", false)).length;
 const plain = (s: Snapshot) => JSON.parse(JSON.stringify(s));
@@ -98,10 +100,10 @@ test("分けて送る途中で失敗してから元に戻すと、サーバー�
   line = ["ok", "down"];
   const next: Snapshot = { ...base, slides: [...base.slides, heavy("1"), heavy("2")] };
   expect(await saver.flush(() => next)).toBe(false);
-  expect(states.at(-1)!.kind).toBe("failed");
+  expect(states.at(-1)?.kind).toBe("failed");
   expect((await read(id)).slides).toHaveLength(3);
   expect(await saver.flush(() => base)).toBe(true);
-  expect(states.at(-1)!.kind).toBe("saved");
+  expect(states.at(-1)?.kind).toBe("saved");
   expect(await read(id)).toEqual(base);
 });
 
@@ -143,10 +145,10 @@ test("ほかの画面で直されていたら、上書きせずに止まる。�
       line = [state];
       await saver.flush(() => withNotes(base, "この画面"));
     }
-    const rev = (await store.getCanvasHead("me", id))!.rev;
+    const rev = (await store.getCanvasHead("me", id))?.rev ?? -1;
     await store.saveCanvasDeck("me", id, { rev, title: "ほかの画面", slides: [] });
     expect(await saver.flush(() => withNotes(base, "この画面 2"))).toBe(false);
-    expect(states.at(-1)!.kind).toBe("conflict");
+    expect(states.at(-1)?.kind).toBe("conflict");
     expect(saver.stopped).toBe(true);
     expect((await read(id)).title).toBe("ほかの画面");
   }
@@ -159,7 +161,7 @@ test("型だけの保存が届かず、ほかの画面がスライドを足し�
   const added = buildSlide("table", DEFAULT_THEME);
   await store.saveCanvasDeck("me", id, { rev: 0, saveId: "other", slides: [added], order: [...base.slides.map((s) => s.id), added.id] });
   expect(await saver.flush(() => withNotes(base, "この画面"))).toBe(false);
-  expect(states.at(-1)!.kind).toBe("conflict");
+  expect(states.at(-1)?.kind).toBe("conflict");
   expect((await read(id)).slides).toHaveLength(3);
 });
 
@@ -202,7 +204,7 @@ test("断られた保存は、直せば続けられる", async () => {
   expect(await saver.flush(() => many)).toBe(false);
   expect(states.at(-1)).toEqual({ kind: "failed", message: "too-many" });
   expect(await saver.flush(() => base)).toBe(true);
-  expect(states.at(-1)!.kind).toBe("saved");
+  expect(states.at(-1)?.kind).toBe("saved");
   expect(await read(id)).toEqual(base);
 });
 

@@ -80,7 +80,10 @@ export async function getCanvasPage(ownerId: string, id: string, from: number, m
   const docs = new Map(rows.map((r) => [r.id, r.doc]));
   return {
     rev: heads[0].rev,
-    slides: ids.flatMap((sid) => (docs.has(sid) ? [slideSchema.parse(JSON.parse(docs.get(sid)!))] : [])),
+    slides: ids.flatMap((sid) => {
+      const doc = docs.get(sid);
+      return doc === undefined ? [] : [slideSchema.parse(JSON.parse(doc))];
+    }),
     next: to < sizes.length ? to : null,
   };
 }

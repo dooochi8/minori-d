@@ -27,7 +27,7 @@ export function NewDeck({ label = "新しく作る", initial, className = "btn" 
   const [picked, setPicked] = useState(initial);
   // 選んでいなければ、いちばん新しい自分の型（なければ、はじめから入っている型）
   const templateId = picked ?? templates?.[0].id;
-  const [starter, setStarter] = useState(STARTERS[0].key);
+  const [starter, setStarter] = useState(STARTERS[0]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -39,7 +39,7 @@ export function NewDeck({ label = "新しく作る", initial, className = "btn" 
       const res = await fetch("/api/canvas", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title, templateId, layouts: STARTERS.find((s) => s.key === starter)!.layouts }),
+        body: JSON.stringify({ title, templateId, layouts: starter.layouts }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
@@ -80,7 +80,7 @@ export function NewDeck({ label = "新しく作る", initial, className = "btn" 
             <div style={{ marginTop: "0.5rem" }}>
               <div className="segmented" role="group" aria-label="はじめに入れるスライド">
                 {STARTERS.map((s) => (
-                  <button key={s.key} type="button" aria-pressed={starter === s.key} onClick={() => setStarter(s.key)}>
+                  <button key={s.key} type="button" aria-pressed={starter === s} onClick={() => setStarter(s)}>
                     {s.name}
                   </button>
                 ))}

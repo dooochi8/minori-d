@@ -517,7 +517,7 @@ export async function readPptx(bytes: Uint8Array, raster: Raster, fileName = "")
     const styles = at(master?.root, "txStyles", masterTypes.includes("title") ? "titleStyle" : "bodyStyle");
     const box = found.map((h) => boxOf(at(h.sp, "spPr", "xfrm"), m)).find(Boolean);
     if (!box) return fallback;
-    const levels = [...found.map((h) => ({ el: at(h.sp, "txBody", "lstStyle", "lvl1pPr"), part: h.part })), { el: at(styles, "lvl1pPr"), part: master! }];
+    const levels = [...found.map((h) => ({ el: at(h.sp, "txBody", "lstStyle", "lvl1pPr"), part: h.part })), ...(master ? [{ el: at(styles, "lvl1pPr"), part: master }] : [])];
     const first = <T,>(pickOne: (l: (typeof levels)[number]) => T | null | undefined) => {
       for (const l of levels) {
         const v = l.el && pickOne(l);
@@ -617,7 +617,7 @@ export async function readPptx(bytes: Uint8Array, raster: Raster, fileName = "")
   } else notes.add("ロゴは見つかりませんでした。必要なら、画像を足してください。");
 
   const bg = content.image ? mostLikelyPaper(content.title.c) : content.bg;
-  const ink = [content.body.c, main.scheme.colors[main.scheme.map.tx1] ?? ""].find((c) => /^#/.test(c)) ?? "#222222";
+  const ink = [content.body.c, main.scheme.colors[main.scheme.map.tx1] ?? ""].find((c) => c.startsWith("#")) ?? "#222222";
   const colors = buildColors({ bg, ink, accents: accents.filter((c) => distance(c, bg) > 30) });
   if (!section && colors.accent === colors.ink) notes.add("主役の色を読み取れませんでした。色を選び直してください。");
 
@@ -651,4 +651,4 @@ export async function readPptx(bytes: Uint8Array, raster: Raster, fileName = "")
 }
 
 /** 背景が画像のときは、見出しの文字の明るさから、紙の色を決める */
-const mostLikelyPaper = (titleColor: string) => (/^#/.test(titleColor) && luminance(titleColor) > 0.5 ? toHex(toRgb("#1E2430")) : "#FFFFFF");
+const mostLikelyPaper = (titleColor: string) => (titleColor.startsWith("#") && luminance(titleColor) > 0.5 ? toHex(toRgb("#1E2430")) : "#FFFFFF");

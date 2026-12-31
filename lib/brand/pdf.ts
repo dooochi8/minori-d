@@ -3,7 +3,7 @@
  * PDF にはテーマもマスターもないので、ページを描いて、どのページにもある背景・よく使う色・見出しの場所を見つける。
  */
 import type { PDFDocumentProxy, PDFPageProxy } from "pdfjs-dist";
-import { canvasToDataUrl } from "@/lib/canvas/image";
+import { canvasToDataUrl, context2d } from "@/lib/canvas/image";
 import type { Color, ElOf, Master, Theme } from "@/lib/canvas/schema";
 import { buildColors, distance, distinct, luminance, tokenize, toRgb } from "./color";
 import { BrandError, cleanFont, fitSize, plainSection, round, slot, type BrandDraft } from "./draft";
@@ -52,7 +52,7 @@ async function readPage(page: PDFPageProxy, no: number, textOps: Set<number>, fo
     const canvas = document.createElement("canvas");
     canvas.width = W;
     canvas.height = H;
-    const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+    const ctx = context2d(canvas, { willReadFrequently: true });
     await page.render({
       canvas, canvasContext: ctx, viewport, transform: fy === 1 ? undefined : [1, 0, 0, fy, 0, 0], background: "#FFFFFF",
       ...(withText ? {} : { operationsFilter: (i: number, list: { fnArray: ArrayLike<number> }) => !textOps.has(list.fnArray[i]) }),
@@ -104,7 +104,7 @@ async function toImage(pixels: Pixels): Promise<string> {
   const canvas = document.createElement("canvas");
   canvas.width = W;
   canvas.height = H;
-  canvas.getContext("2d")!.putImageData(new ImageData(new Uint8ClampedArray(pixels), W, H), 0, 0);
+  context2d(canvas).putImageData(new ImageData(new Uint8ClampedArray(pixels), W, H), 0, 0);
   return canvasToDataUrl(canvas, 0.9);
 }
 

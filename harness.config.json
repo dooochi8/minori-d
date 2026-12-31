@@ -1,0 +1,351 @@
+{
+  "include": [
+    "app/**/*.ts",
+    "app/**/*.tsx",
+    "components/**/*.ts",
+    "components/**/*.tsx",
+    "lib/**/*.ts",
+    "lib/**/*.tsx",
+    "proxy.ts",
+    "app/**/*.css",
+    "components/**/*.css",
+    "tests/**/*.test.ts",
+    "tests/**/*.test.mjs"
+  ],
+  "exclude": [
+    "**/*.d.ts"
+  ],
+  "rules": [
+    {
+      "id": "explicit-any",
+      "pattern": "(:\\s*any\\b|\\b(?:as|satisfies|extends)\\s+any\\b|<\\s*any\\b|\\bany\\s*\\[\\]|[|&,=\\[]\\s*any\\b(?!\\s*[:=(]))",
+      "include": [
+        "app/**/*.ts",
+        "app/**/*.tsx",
+        "components/**/*.ts",
+        "components/**/*.tsx",
+        "lib/**/*.ts",
+        "lib/**/*.tsx",
+        "proxy.ts"
+      ],
+      "message": "any で型を消さない。外部入力は境界で unknown として受け、パース関数で型を確定させる。lint（typescript/no-explicit-any）が使えるプロジェクトでは、構文木で検出するそちらも有効にする。",
+      "examples": {
+        "bad": [
+          "function parse(input: any) {",
+          "const value = data as any;",
+          "const rows: any[] = [];",
+          "const list: Array<any> = [];",
+          "type Input = string | any;"
+        ],
+        "good": [
+          "function parse(input: unknown): Workout {",
+          "const options = { many: anything };",
+          "const map = new Map<string, unknown>();"
+        ]
+      }
+    },
+    {
+      "id": "type-escape",
+      "pattern": "(@ts-ignore|@ts-expect-error|@ts-nocheck|\\bas\\s+(?:unknown|never)\\s*\\)?\\s*as\\b|>\\s*<\\s*(?:unknown|never)\\s*>)",
+      "include": [
+        "app/**/*.ts",
+        "app/**/*.tsx",
+        "components/**/*.ts",
+        "components/**/*.tsx",
+        "lib/**/*.ts",
+        "lib/**/*.tsx",
+        "proxy.ts"
+      ],
+      "message": "型エラーを抑制・二重キャストで黙らせない。型定義かデータの形を直す。",
+      "examples": {
+        "bad": [
+          "// @ts-ignore",
+          "const user = value as unknown as User;"
+        ],
+        "good": [
+          "const user = parseUser(value);"
+        ]
+      }
+    },
+    {
+      "id": "lint-suppression",
+      "pattern": "(eslint-disable|oxlint-disable|biome-ignore|deno-lint-ignore|/\\*\\s*(?:eslint|oxlint)\\s+[@\\w/-]+\\s*:\\s*(?:\\[\\s*)?(?:0|[\"'\\x60]?off\\b))",
+      "include": [
+        "app/**/*.ts",
+        "app/**/*.tsx",
+        "components/**/*.ts",
+        "components/**/*.tsx",
+        "lib/**/*.ts",
+        "lib/**/*.tsx",
+        "proxy.ts",
+        "scripts/**",
+        "tests/**"
+      ],
+      "allow": [
+        "tests/harness/harness-check.test.mjs"
+      ],
+      "message": "lint を無効化しない。ルールが誤っているなら設定の変更を人間に提案し、正しいならコードを直す。",
+      "examples": {
+        "bad": [
+          "// eslint-disable-next-line no-console",
+          "/* oxlint-disable */"
+        ],
+        "good": [
+          "logger.info(\"started\");"
+        ]
+      }
+    },
+    {
+      "id": "excuse-comment",
+      "pattern": "(//|/\\*|^\\s*\\*).*(TODO|FIXME|HACK|XXX|work\\s*-?\\s*around|暫定|とりあえず|(?:後|あと)で(?:直|消|戻|見直|対応|外)|一時的|回避|仮対応|応急|その場しのぎ|ひとまず|いったん|一旦|取り急ぎ)",
+      "include": [
+        "app/**/*.ts",
+        "app/**/*.tsx",
+        "components/**/*.ts",
+        "components/**/*.tsx",
+        "lib/**/*.ts",
+        "lib/**/*.tsx",
+        "proxy.ts"
+      ],
+      "message": "その場しのぎを説明するコメントを書かない。根本原因を直すか、直せない理由と影響を Issue に記録して人間に判断を求める。",
+      "examples": {
+        "bad": [
+          "// TODO: 後で直す",
+          "// workaround for the race",
+          "/* 暫定対応 */"
+        ],
+        "good": [
+          "// 税率は請求日の法令に従う。再発行でも変えない。",
+          "const todoList = loadTodos();"
+        ]
+      },
+      "flags": "i"
+    },
+    {
+      "id": "jsx-attribute-escape",
+      "pattern": "\\b(?!pattern=)[A-Za-z][\\w-]*=(?:\"[^\"]*(?<!\\\\)\\\\[nrtuxbfv0][^\"]*\"|'[^']*(?<!\\\\)\\\\[nrtuxbfv0][^']*')",
+      "include": [
+        "app/**/*.tsx",
+        "components/**/*.tsx"
+      ],
+      "message": "JSX の属性に引用符の文字列で書いた \\n・\\r・\\t・\\u はエスケープにならず、そのまま画面に出る。改行などを入れるなら placeholder={\"1行目\\n2行目\"} のように式で渡す。バックスラッシュを文字どおり見せたいなら {String.raw`C:\\temp`} のように式で書く。",
+      "examples": {
+        "bad": [
+          "placeholder=\"例：\\n・持ち物\\n・集合時間\"",
+          "placeholder='例：\\n・持ち物'",
+          "title=\"全角\\u3000空白\""
+        ],
+        "good": [
+          "placeholder={\"例：\\n・持ち物\\n・集合時間\"}",
+          "pattern=\"[^\\n]+\"",
+          "placeholder=\"例：ぞう\""
+        ]
+      }
+    },
+    {
+      "id": "code-comment",
+      "pattern": "^(?!\\s*(///\\s*<reference|//\\s*@vitest-environment|/\\*\\*?\\s*@jsxImportSource))\\s*(//|/\\*|\\*(\\s|/|$))|\\s//\\s|[\\s(,={;]/\\*",
+      "include": [
+        "app/**/*.ts",
+        "app/**/*.tsx",
+        "components/**/*.ts",
+        "components/**/*.tsx",
+        "lib/**/*.ts",
+        "lib/**/*.tsx",
+        "proxy.ts"
+      ],
+      "message": "コードにコメントを書かない。名前・型・関数の分割で意図を表し、守らせたい制約は lint・型・テストで表す。コメントは古くなり、強制できず、その場しのぎの言い訳の置き場になる。どうしても必要な例外は人間が判断する。",
+      "examples": {
+        "bad": [
+          "// 合計を計算する",
+          "/* 古い実装 */",
+          " * @param value 入力値",
+          "const total = sum(items); // 合計",
+          "render(/* inline */ value);"
+        ],
+        "good": [
+          "/// <reference types=\"vite/client\" />",
+          "const url = \"https://example.com/api\";",
+          "const total = sum(items);"
+        ]
+      },
+      "baseline": "text"
+    },
+    {
+      "id": "test-weakening",
+      "pattern": "\\b(?:test|it|describe|suite|context|t)\\s*(?:\\??\\.\\s*|(?:\\?\\.\\s*)?\\[\\s*[\"'\\x60])(?:skip|only|todo)\\b|\\{[^}]*\\b(?:skip|only|todo)\\b[^}]*\\}\\s*=\\s*(?:test|it|describe|suite|context|t)\\b|\\bReflect\\s*\\.\\s*get\\s*\\(\\s*(?:test|it|describe|suite|context|t)\\s*,\\s*[\"'\\x60](?:skip|only|todo)\\b|\\b(?:test|it|describe|suite)\\s*\\(\\s*(?:\"(?:[^\"\\\\]|\\\\.)*\"|'(?:[^'\\\\]|\\\\.)*'|\\x60(?:[^\\x60\\\\]|\\\\.)*\\x60|[\\w$.]+)\\s*,\\s*\\{[^}]*\\b(?:skip|only|todo)\\b\\s*[:,}]|\\bimport\\s*\\{[^}]*\\b(?:skip|only|todo)\\b[^}]*\\}\\s*from\\s*[\"']node:test[\"']",
+      "include": [
+        "tests/**/*.test.ts",
+        "tests/**/*.test.mjs"
+      ],
+      "message": "テストを skip・only・todo で外して通さない。落ちるテストは原因を直すか、仕様が変わったならテストの期待値を仕様に合わせて書き換え、その理由を PR に書く。環境が足りず実行できないテストは、外さずに人間へ報告して判断を受ける。",
+      "examples": {
+        "bad": [
+          "it.skip(\"保存する\", () => {});",
+          "test.only(\"招待を受け入れる\", async () => {});",
+          "describe.todo(\"取消\");",
+          "test(\"再送する\", { skip: true }, async () => {});",
+          "test(\"期限切れ\", { only: true, timeout: 1000 }, () => {});",
+          "t.skip(\"環境がない\");",
+          "test(`${name} を保存する`, { skip: true }, () => {});",
+          "test(\"再送する\", { timeout, skip }, () => {});",
+          "import { test, skip } from \"node:test\";",
+          "test(name, { skip: true }, () => {});"
+        ],
+        "good": [
+          "test(\"保存する\", async () => {});",
+          "test(\"再送する\", { timeout: 5000 }, async () => {});",
+          "assert.equal(result.skip, 0);",
+          "const skipped = rows.filter((row) => row.state === \"skipped\");",
+          "test(\"集計する\", () => { assert.deepEqual(summary, { skip: 0 }); });",
+          "test(`${name} を保存する`, { timeout: 1000 }, () => {});",
+          "import { describe, test } from \"node:test\";",
+          "assert.deepEqual(counts, { skipped: 0, todo: 0 });"
+        ]
+      }
+    },
+    {
+      "id": "secret-literal",
+      "pattern": "\\bsk-(?=[A-Za-z0-9_-]*[0-9])(?:(?=[A-Za-z0-9_-]*[A-Z])[A-Za-z0-9_-]{20,}|[a-z0-9]{32,})|\\b(?:AKIA|ASIA)[0-9A-Z]{16}\\b|-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----|\\b[Bb][Ee][Aa][Rr][Ee][Rr]\\s+(?=[A-Za-z0-9._~+/-]*[0-9])[A-Za-z0-9._~+/-]{20,}|\\bGOCSPX-[A-Za-z0-9_-]{20,}|\\bgh[pousr]_[A-Za-z0-9]{36,}|\\beyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{20,}|\\bBETTER_AUTH_SECRET\\s*[=:]\\s*[\"'\\x60]?[A-Za-z0-9+/=_-]{32,}",
+      "scope": "repository",
+      "redact": true,
+      "allow": [
+        "harness.config.json"
+      ],
+      "include": [
+        "**"
+      ],
+      "exclude": [
+        "**/*.png",
+        "**/*.jpg",
+        "**/*.jpeg",
+        "**/*.gif",
+        "**/*.webp",
+        "**/*.ico",
+        "**/*.pdf",
+        "**/*.zip",
+        "**/*.mp4",
+        "**/*.webm",
+        "**/*.woff",
+        "**/*.woff2",
+        "**/*.pptx"
+      ],
+      "message": "鍵・トークンらしい値を直書きしない。コミットや push をしたなら、値を貼り直さずに所有者へ知らせ、鍵を無効にする。まだ Git に入れていない手元のファイルなら、.gitignore の対象（.env.local）へ移す。値は Vercel の環境変数か .env.local から読む。試験と文書のダミーは、鍵の形にならない短い値（\"test-token\"）か、`Bearer ${token}` のように変数で書く。.env.example はキー名だけを書く。harness.config.json は悪例を置くので allow に入れている。",
+      "examples": {
+        "bad": [
+          "const client = new OpenAI({ apiKey: \"sk-proj-Ab12Cd34Ef56Gh78Ij90Kl12\" });",
+          "ANTHROPIC_API_KEY=sk-ant-api03-Xy98Wv76Ut54Sr32Qp10",
+          "STRIPE_KEY=sk-0123456789abcdef0123456789abcdef",
+          "AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE",
+          "aws_access_key_id = ASIAY34FZKBOKMUTVV7A",
+          "-----BEGIN RSA PRIVATE KEY-----",
+          "-----BEGIN OPENSSH PRIVATE KEY-----",
+          "-----BEGIN PRIVATE KEY-----",
+          "-----BEGIN PGP PRIVATE KEY BLOCK-----",
+          "headers: { authorization: \"Bearer abc123def456ghi789jkl0\" }",
+          "Authorization: BEARER abc123def456ghi789jkl0",
+          "GOOGLE_CLIENT_SECRET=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",
+          "GITHUB_TOKEN=ghp_Ab12Cd34Ef56Gh78Ij90Kl12Mn34Op56Qr78",
+          "DATABASE_AUTH_TOKEN=eyJhbGciOiJFZERTQSJ9.eyJpYXQiOjE3MDAwMDAwMDB9.Ab12Cd34Ef56Gh78Ij90Kl12",
+          "BETTER_AUTH_SECRET=Ab12Cd34Ef56Gh78Ij90Kl12Mn34Op56Qr78St90Uv0="
+        ],
+        "good": [
+          "OPENAI_API_KEY=",
+          "BETTER_AUTH_SECRET=",
+          "GOOGLE_CLIENT_SECRET=GOCSPX-…",
+          "AWS_ACCESS_KEY_ID=",
+          "headers.set(\"Authorization\", `Bearer ${token}`);",
+          "headers: { authorization: \"Bearer test-token\" }",
+          "const className = \"sk-loading-skeleton-placeholder-row\";",
+          "-----BEGIN PUBLIC KEY-----",
+          "const prefix = \"AKIA\";"
+        ]
+      }
+    },
+    {
+      "id": "raw-css-color",
+      "pattern": "(?<=:[^;{}]*)(?:#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})\\b|\\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\\(|(?<![\\w\"'-])(?:aliceblue|antiquewhite|aqua|aquamarine|azure|beige|bisque|black|blanchedalmond|blue|blueviolet|brown|burlywood|cadetblue|chartreuse|chocolate|coral|cornflowerblue|cornsilk|crimson|cyan|darkblue|darkcyan|darkgoldenrod|darkgray|darkgreen|darkgrey|darkkhaki|darkmagenta|darkolivegreen|darkorange|darkorchid|darkred|darksalmon|darkseagreen|darkslateblue|darkslategray|darkslategrey|darkturquoise|darkviolet|deeppink|deepskyblue|dimgray|dimgrey|dodgerblue|firebrick|floralwhite|forestgreen|fuchsia|gainsboro|ghostwhite|gold|goldenrod|gray|green|greenyellow|grey|honeydew|hotpink|indianred|indigo|ivory|khaki|lavender|lavenderblush|lawngreen|lemonchiffon|lightblue|lightcoral|lightcyan|lightgoldenrodyellow|lightgray|lightgreen|lightgrey|lightpink|lightsalmon|lightseagreen|lightskyblue|lightslategray|lightslategrey|lightsteelblue|lightyellow|lime|limegreen|linen|magenta|maroon|mediumaquamarine|mediumblue|mediumorchid|mediumpurple|mediumseagreen|mediumslateblue|mediumspringgreen|mediumturquoise|mediumvioletred|midnightblue|mintcream|mistyrose|moccasin|navajowhite|navy|oldlace|olive|olivedrab|orange|orangered|orchid|palegoldenrod|palegreen|paleturquoise|palevioletred|papayawhip|peachpuff|peru|pink|plum|powderblue|purple|rebeccapurple|red|rosybrown|royalblue|saddlebrown|salmon|sandybrown|seagreen|seashell|sienna|silver|skyblue|slateblue|slategray|slategrey|snow|springgreen|steelblue|tan|teal|thistle|tomato|turquoise|violet|wheat|white|whitesmoke|yellow|yellowgreen)(?![\\w\"'-]))",
+      "include": [
+        "app/**/*.css",
+        "components/**/*.css"
+      ],
+      "allow": [
+        "app/globals.css"
+      ],
+      "message": "CSS に生の色を書かない。app/globals.css の :root にあるトークン（--ink・--accent など）を var() で使う。足りない色は app/globals.css にトークンとして足す。値は minori v2 の apps/client/app/tokens.css に合わせる。",
+      "examples": {
+        "bad": [
+          ".card { color: #3B2A20; }",
+          ".card { background: rgb(184 85 31 / 9%); }",
+          ".photo { background: white; }",
+          ".card { border-color: #ABC !important; }",
+          ".card { color: RGB(0 0 0); }",
+          ".card { background: Gray; }",
+          ".card { color: color(display-p3 1 0 0); }"
+        ],
+        "good": [
+          ".card { color: var(--app-ink); }",
+          ".card { background: color-mix(in srgb, var(--color-accent) 24%, transparent); }",
+          ".label { white-space: nowrap; }",
+          "a[href=\"#abc\"] { color: var(--app-link); }",
+          "#add-button { color: var(--app-ink); }",
+          ".card::after { content: \"black\"; }"
+        ]
+      },
+      "flags": "i"
+    },
+    {
+      "id": "raw-css-radius",
+      "pattern": "\\bborder(?:-(?:top|bottom|start|end)-(?:left|right|start|end))?-radius\\s*:(?!\\s*(?:var\\(--[\\w-]+\\)\\s*(?:!important\\s*)?(?:[;}]|$)|0(?:px)?\\s*(?:!important\\s*)?(?:[;}]|$)|inherit\\b|unset\\b))|\\binset\\([^)]*\\bround\\b",
+      "include": [
+        "app/**/*.css",
+        "components/**/*.css"
+      ],
+      "allow": [
+        "app/globals.css"
+      ],
+      "message": "CSS の角丸は生の値で書かない。app/globals.css の --radius-card・--radius-control・--radius-small・--radius-pill を var() で使う。新しい形が要るときは app/globals.css にトークンを足す。",
+      "examples": {
+        "bad": [
+          ".card { border-radius: 1.35rem; }",
+          ".chip { border-top-left-radius: 999px; }",
+          ".card { border-radius: var(--radius-card) 4px; }"
+        ],
+        "good": [
+          ".card { border-radius: var(--radius-card); }",
+          ".flat { border-radius: 0; }",
+          ".flat { border-radius: 0px !important; }",
+          ".flat { border-radius: unset; }"
+        ]
+      },
+      "flags": "i"
+    },
+    {
+      "id": "raw-css-shadow",
+      "pattern": "\\b(?:box|text)-shadow\\s*:(?!\\s*(?:(?:var\\(--[\\w-]+\\)\\s*,?\\s*)+(?:!important\\s*)?(?:[;}]|$)|none\\b|inherit\\b|unset\\b))|\\bdrop-shadow\\(",
+      "include": [
+        "app/**/*.css",
+        "components/**/*.css"
+      ],
+      "allow": [
+        "app/globals.css"
+      ],
+      "message": "CSS の影は生の値で書かない。app/globals.css の --shadow-* や --ring を var() で使う。新しい影は app/globals.css にトークンを足す。",
+      "examples": {
+        "bad": [
+          ".card { box-shadow: 0 0.7rem 2.5rem rgb(93 78 71 / 5%); }",
+          ".title { text-shadow: 0 1px 0 var(--app-surface); }",
+          ".card { box-shadow: var(--shadow-card), 0 0 0 1px var(--app-line); }",
+          ".icon { filter: drop-shadow(0 1px 2px var(--app-line)); }"
+        ],
+        "good": [
+          ".card { box-shadow: var(--shadow-card); }",
+          ".flat { box-shadow: none; }",
+          ".card { box-shadow: var(--ring-focus), var(--shadow-card); }"
+        ]
+      },
+      "flags": "i"
+    }
+  ],
+  "mistakeKeyAliases": {}
+}

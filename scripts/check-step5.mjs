@@ -1,6 +1,5 @@
 // Step 5 の確かめ方（要件定義 4-2）を試す。共有リンク（期限・無効・作り直し・アーカイブ）と、台本が漏れないこと。
-// 使い方: npm run build && npm start のあと、
-//   BASE_URL=http://localhost:3000/ node --env-file=.env.local scripts/check-step5.mjs
+// 使い方: pnpm drive step5
 import { readFileSync } from "node:fs";
 import { webcrypto as crypto } from "node:crypto";
 import { createRequire } from "node:module";
