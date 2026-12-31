@@ -24,7 +24,7 @@ minori_v2 と同じスキルを入れています。pstack 69本（2本は既存
 | `debug` | 再現・仮説・切り分けで原因を特定 |
 | `verify` | テスト・型・lint・手動確認の証拠を残す。実アプリは `pnpm drive` で動かす |
 | `review-diff` | 差分の不具合・単純化余地をレビュー |
-| `thermos` | thermo-nuclearの2種類のレビュー（バグ・セキュリティと保守性）を並行に行い統合。使う PR は `docs/github.md` の「レビュー」 |
+| `thermos` | thermo-nuclearの2種類のレビュー（バグ・セキュリティと保守性）を並行に行い統合。すべての PR で使う。手順は `docs/github.md` の「レビュー」 |
 | `no-prose` | 構造化されていないエージェント向けの文章（AGENTS.md・スキル等）を監査し、機械で守れる規則を検査へ移して残りを盲検の除去評価で削る上流版。AGENTS.md を見直す時に使う |
 | `correct` | 繰り返すミスを構造・型・lint・試験で再発不能にする上流版。このリポジトリのルール追加は `mistake-to-rule` と `harness.config.json` に従う |
 | `poteto-help` | pstackのスキル・playbook・原則の選び方を質問する |

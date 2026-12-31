@@ -254,6 +254,8 @@ test("GitHub skill uses explicit repository and no-delete rules", async () => {
   const content = await readFile(path.join(root, ".agents/skills/github-workflow/SKILL.md"), "utf8");
   assert.match(content, /repos\/dooochi8\/minori-d/u);
   assert.doesNotMatch(content, /minori_v2/u);
-  assert.match(content, /Refs #N/u);
+  assert.match(content, /Part of HIRANO-123/u);
+  assert.match(content, /プロジェクト `minori space`/u);
+  assert.match(content, /自動化で削除しない/u);
   assert.match(content, /盲目的に再試行しない/u);
 });

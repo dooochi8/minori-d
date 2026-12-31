@@ -24,5 +24,5 @@ test("手順書とスキルの相対リンクは、実在するファイルを�
 });
 
 test("存在しないファイルへのリンクは見つかる", () => {
-  assert.deepEqual(brokenLinks("docs/github.md", "[a](issues.md) [b](harness/README.md#x) [c](https://example.com/x.md)"), ["docs/github.md: harness/README.md"]);
+  assert.deepEqual(brokenLinks("docs/github.md", "[a](linear.md) [b](harness/README.md#x) [c](https://example.com/x.md)"), ["docs/github.md: harness/README.md"]);
 });

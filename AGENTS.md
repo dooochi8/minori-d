@@ -10,8 +10,8 @@ minori space（スライド作成アプリ）のルール。開発の進め方�
 
 ## Sources of truth
 
-- 実装イシューは GitHub Issues（`dooochi8/minori-d`）。手順は `docs/issues.md`。
-- PR、CI、レビュー、マージは GitHub。手順は `docs/github.md` と `.agents/skills/github-workflow/SKILL.md`。
+- 実装イシュー（目的・範囲・進捗・完了条件）は Linear。ワークスペース `dooochi`、チーム `hirano`、プロジェクト `minori space`。手順は `docs/linear.md`。新しい実装 GitHub Issue は作らない。
+- PR、CI、レビュー、マージは GitHub `dooochi8/minori-d`。手順は `docs/github.md` と `.agents/skills/github-workflow/SKILL.md`。
 - 設計判断、検証手順はこのリポジトリの `docs/` と `README.md`。
 - 色・角丸・影・書体は minori_v2 の `apps/client/app/tokens.css`（「日だまり」）に合わせ、`app/globals.css` のトークンで持つ。minori_v2 は参照だけで、変更しない。
 - 仕事のタスクは会社の Notion が正本。ここへ写さない。お客様の資料、会社の PowerPoint・PDF の実物をリポジトリに入れない。試験は `tests/fixtures` の架空の会社で行う。
@@ -32,9 +32,9 @@ minori space（スライド作成アプリ）のルール。開発の進め方�
 ## Git and GitHub workflow
 
 - 独立していない変更を並列化せず、同じファイルを複数担当で同時更新しない。
-- コミットは Conventional Commits を基本にし、関連する Issue 番号を含める。例: `feat: 表の列幅を変えられるようにする (#9)`。
-- PR 本文には `Refs #N` を書き、PR テンプレートの項目を埋める。受け入れ条件をすべて満たすときだけ `Closes #N` を使う。
-- マージは本人が行う。main への直接 push と force push はしない。push 前のフックを回避しない。
+- コミットは Conventional Commits を基本にし、関連する Linear イシュー ID を含める。例: `feat: 表の列幅を変えられるようにする (HIRANO-123)`。
+- PR テンプレートの項目を埋める。受け入れ条件をすべて満たす PR だけ、タイトルに `(HIRANO-123)` を書く（マージで自動的に Done になる）。条件が残るときはタイトルに入れず、本文に `Part of HIRANO-123` と書く。マージ後に状態を読み戻す。
+- Claude は、`docs/github.md` のレビューを終えて `CI result` が緑の自分の PR を squash でマージする。main への直接 push と force push はしない。push 前のフックを回避しない。
 
 ## Implementation and verification
 
@@ -45,7 +45,7 @@ minori space（スライド作成アプリ）のルール。開発の進め方�
 
 ## Agent skills
 
-- Issue tracker: GitHub Issues。`docs/agents/issue-tracker.md`。
+- Issue tracker: Linear。`docs/agents/issue-tracker.md`。
 - Triage labels: `docs/agents/triage-labels.md`。
 - Domain docs: `docs/agents/domain.md`。
 
