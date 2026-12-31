@@ -48,3 +48,6 @@ next-env.d.ts
 *.db-journal
 *.db-wal
 *.db-shm
+
+# PDF を読むための辞書（scripts/copy-pdfjs.mjs が node_modules から写す）
+/public/pdfjs/

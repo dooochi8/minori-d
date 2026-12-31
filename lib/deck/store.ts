@@ -2,6 +2,7 @@ import "server-only";
 import { and, asc, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { deck, shareLink, slide } from "@/lib/db/schema";
+import { listCanvasOutline, renderCanvasSlide } from "@/lib/canvas/read";
 import { SAMPLE_DECK_ID, loadSampleDeck } from "./sample";
 import type { ValidSlide } from "./validate";
 
@@ -13,6 +14,7 @@ import type { ValidSlide } from "./validate";
 export type DeckSummary = {
   id: string;
   title: string;
+  kind: "html" | "canvas";
   slideCount: number;
   updatedAt: Date;
   archivedAt: Date | null;
@@ -20,7 +22,7 @@ export type DeckSummary = {
 export type DeckOutline = DeckSummary & { slides: { index: number; title: string }[] };
 export type SlideContent = { index: number; title: string; html: string; notes: string | null };
 
-function newDeckId(now = new Date()): string {
+export function newDeckId(now = new Date()): string {
   const ymd = now.toISOString().slice(0, 10).replace(/-/g, "");
   const alphabet = "abcdefghijkmnpqrstuvwxyz23456789";
   const bytes = crypto.getRandomValues(new Uint8Array(4));
@@ -61,6 +63,7 @@ export async function listDecks(ownerId: string, archived: boolean): Promise<Dec
     .select({
       id: deck.id,
       title: deck.title,
+      kind: deck.kind,
       slideCount: deck.slideCount,
       updatedAt: deck.updatedAt,
       archivedAt: deck.archivedAt,
@@ -76,6 +79,7 @@ export async function getDeckOutline(ownerId: string, id: string): Promise<DeckO
     return {
       id: s.id,
       title: s.title,
+      kind: "html",
       slideCount: s.slides.length,
       updatedAt: new Date(0),
       archivedAt: null,
@@ -83,19 +87,30 @@ export async function getDeckOutline(ownerId: string, id: string): Promise<DeckO
     };
   }
   const [d] = await db
-    .select()
+    .select({
+      id: deck.id,
+      title: deck.title,
+      kind: deck.kind,
+      slideCount: deck.slideCount,
+      updatedAt: deck.updatedAt,
+      archivedAt: deck.archivedAt,
+    })
     .from(deck)
     .where(and(eq(deck.id, id), eq(deck.ownerId, ownerId)))
     .limit(1);
   if (!d) return null;
-  const rows = await db
-    .select({ index: slide.position, title: slide.title })
-    .from(slide)
-    .where(eq(slide.deckId, id))
-    .orderBy(asc(slide.position));
+  const rows =
+    d.kind === "canvas"
+      ? await listCanvasOutline(id)
+      : await db
+          .select({ index: slide.position, title: slide.title })
+          .from(slide)
+          .where(eq(slide.deckId, id))
+          .orderBy(asc(slide.position));
   return {
     id: d.id,
     title: d.title,
+    kind: d.kind,
     slideCount: d.slideCount,
     updatedAt: d.updatedAt,
     archivedAt: d.archivedAt,
@@ -109,6 +124,13 @@ export async function getSlide(ownerId: string, id: string, index: number): Prom
     const s = (await loadSampleDeck()).slides[index - 1];
     return s ? { index: s.index, title: s.title, html: s.html, notes: s.notes } : null;
   }
+  const [d] = await db
+    .select({ kind: deck.kind })
+    .from(deck)
+    .where(and(eq(deck.id, id), eq(deck.ownerId, ownerId)))
+    .limit(1);
+  if (!d) return null;
+  if (d.kind === "canvas") return renderCanvasSlide(id, index);
   const [row] = await db
     .select({ index: slide.position, title: slide.title, html: slide.html, notes: slide.notes })
     .from(slide)

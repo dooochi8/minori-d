@@ -23,6 +23,8 @@ type Props = {
   outline: { index: number; title: string }[];
   /** 一覧へ戻るリンク */
   backHref?: string;
+  /** 編集画面へのリンク（画面で作った資料だけ） */
+  editHref?: string;
   /** ヘッダーの右端に置くアカウントのメニュー */
   account?: React.ReactNode;
   /** ヘッダーに置く共有のボタン（持ち主の画面だけ） */
@@ -43,7 +45,7 @@ function newSessionId(): string {
     : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 }
 
-export function DeckViewer({ deckId, title, outline, backHref, account, share, slideEndpoint, shared = false }: Props) {
+export function DeckViewer({ deckId, title, outline, backHref, editHref, account, share, slideEndpoint, shared = false }: Props) {
   const total = outline.length;
   const { store, ensure } = useSlideStore(deckId, { endpoint: slideEndpoint, notes: !shared });
   const [page, setPage] = useState(1);
@@ -368,6 +370,11 @@ export function DeckViewer({ deckId, title, outline, backHref, account, share, s
         )}
         <span className={styles.deckTitle}>{title}</span>
         <span className={styles.headerSpacer} />
+        {editHref && (
+          <a className={`${styles.toolButton} ${styles.editLink}`} href={`${editHref}#${page}`}>
+            編集
+          </a>
+        )}
         {share}
         {account}
       </header>

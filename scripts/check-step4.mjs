@@ -6,7 +6,7 @@ import { createClient } from "@libsql/client";
 import { webcrypto as crypto } from "node:crypto";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-const { chromium } = require("playwright");
+const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright");
 
 const base = process.env.BASE_URL || "http://localhost:3000/";
 const secret = process.env.BETTER_AUTH_SECRET;
@@ -116,7 +116,8 @@ const counts = async (uid) => {
     if (!u.startsWith(new URL(base).origin) && !u.startsWith("data:") && !u.startsWith("about:")) external.push(u);
   });
   const slideRequests = [];
-  p.on("request", (req) => req.url().includes("/slides/") && slideRequests.push(req.url()));
+  // 一覧の見本（?notes=0）は、資料を開いたときの読み込みとは別なので数えない
+  p.on("request", (req) => /\/slides\/\d+$/.test(req.url()) && slideRequests.push(req.url()));
   await p.goto(base);
   await p.getByRole("button", { name: "HTML を取り込む" }).click();
   await p.getByTestId("import-html").fill(dangerous);
@@ -130,7 +131,7 @@ const counts = async (uid) => {
   await p.waitForURL(/\/deck\/\d{8}-[a-z0-9]{4}$/);
   const deckId = new URL(p.url()).pathname.split("/").pop();
   ok("やり直すと取り込めて、資料のページ（/deck/[id]）に移る", !!deckId, p.url());
-  await p.waitForSelector("main iframe");
+  await p.waitForSelector("main iframe:visible");
   ok("資料名の既定値は 1 枚目の目次の名前", (await p.locator("header:visible").innerText()).includes("minori space とは"));
   await p.keyboard.press("n");
   const notes = await p.locator("section[aria-label=台本]").innerText();
@@ -140,10 +141,10 @@ const counts = async (uid) => {
   await p.keyboard.press("ArrowRight");
   await p.keyboard.press("ArrowRight");
   await p.waitForTimeout(500);
-  const imgOk = await (await (await p.locator("main iframe").elementHandle()).contentFrame()).evaluate(() => document.querySelector("img")?.naturalWidth);
+  const imgOk = await (await (await p.locator("main iframe:visible").elementHandle()).contentFrame()).evaluate(() => document.querySelector("img")?.naturalWidth);
   ok("取り込んだ資料の画像が出る", imgOk === 320, String(imgOk));
   await p.reload();
-  await p.waitForSelector("main iframe");
+  await p.waitForSelector("main iframe:visible");
   ok("再読み込みしても同じページ", (await p.getByTestId("page-num").innerText()) === "3 / 5");
   ok("スライドの中身が原因の外への通信は 0 件", external.length === 0, JSON.stringify(external));
   const html = await (await api.get(base + `deck/${deckId}`)).text();

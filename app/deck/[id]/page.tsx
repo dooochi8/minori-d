@@ -22,6 +22,7 @@ async function ProtectedDeck({ params }: { params: PageProps<"/deck/[id]">["para
       title={deck.title}
       outline={deck.slides}
       backHref="/"
+      editHref={deck.kind === "canvas" && !deck.archivedAt ? `/deck/${deck.id}/edit` : undefined}
       share={deck.id !== SAMPLE_DECK_ID && !deck.archivedAt ? <SharePanel deckId={deck.id} /> : undefined}
       account={<UserMenu name={user.name} email={user.email} />}
     />

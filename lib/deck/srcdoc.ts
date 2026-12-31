@@ -1,3 +1,4 @@
+import { CANVAS_CSS } from "@/lib/canvas/css";
 import { DECK_CSS } from "./deck-css";
 
 /**
@@ -8,12 +9,15 @@ import { DECK_CSS } from "./deck-css";
  */
 export const SLIDE_CSP = "default-src 'none'; img-src data:; style-src 'unsafe-inline'";
 
+const FRAME_CSS = "html,body{margin:0;padding:0;width:1280px;height:720px;overflow:hidden}";
+
+/** 取り込んだ HTML（section.dd-page）と、画面で作ったスライド（section.cv）では、使う CSS が違う */
 export function buildSlideSrcDoc(sectionHtml: string, options: { animate?: boolean } = {}): string {
   return (
     "<!DOCTYPE html><html lang=\"ja\"><head>" +
     `<meta http-equiv="Content-Security-Policy" content="${SLIDE_CSP}">` +
     "<meta charset=\"utf-8\">" +
-    `<style>${DECK_CSS}</style>` +
+    `<style>${sectionHtml.startsWith('<section class="cv"') ? FRAME_CSS + CANVAS_CSS : DECK_CSS}</style>` +
     "</head>" +
     (options.animate ? "<body class=\"dd-animate\">" : "<body>") +
     sectionHtml +

@@ -6,7 +6,7 @@ import { createClient } from "@libsql/client";
 import { webcrypto as crypto } from "node:crypto";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-const { chromium } = require("playwright");
+const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright");
 
 const base = process.env.BASE_URL || "http://localhost:3000/";
 const secret = process.env.BETTER_AUTH_SECRET;

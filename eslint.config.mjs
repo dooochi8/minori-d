@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // PDF を読むための辞書（node_modules からの写し）
+    "public/pdfjs/**",
   ]),
 ]);
 

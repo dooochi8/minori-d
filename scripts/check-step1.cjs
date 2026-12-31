@@ -22,7 +22,7 @@ const ok = (name, cond, extra='') => { results.push(`${cond ? 'PASS' : 'FAIL'} $
     const ctx = await newCtx(browser, { viewport: { width: w, height: h }, deviceScaleFactor: 1 });
     const page = await ctx.newPage();
     const external = [];
-    page.on('request', r => { const u = r.url(); if (!u.startsWith('http://localhost:3123') && !u.startsWith('data:') && !u.startsWith('about:')) external.push(u); });
+    page.on('request', r => { const u = r.url(); if (!u.startsWith(new URL(base).origin) && !u.startsWith('data:') && !u.startsWith('about:')) external.push(u); });
     const consoleErrs = [];
     page.on('console', m => { if (m.type()==='error') consoleErrs.push(m.text()); });
     await page.goto(base);
