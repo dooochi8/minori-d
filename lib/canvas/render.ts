@@ -30,13 +30,11 @@ const segmenter = typeof Intl !== "undefined" && "Segmenter" in Intl ? new Intl.
 export const letters = (s: string): string[] =>
   segmenter ? [...segmenter.segment(s)].map((x) => x.segment) : Array.from(s);
 
-/** `**語**` の所だけ強調にする */
-function rich(s: string, wrap: (text: string, strong: boolean) => string): string {
-  return s
-    .split(/\*\*([^*]+)\*\*/)
-    .map((part, i) => (part === "" ? "" : wrap(part, i % 2 === 1)))
-    .join("");
-}
+export const segments = (s: string): { text: string; strong: boolean }[] =>
+  s.split(/\*\*([^*]+)\*\*/).flatMap((text, i) => (text === "" ? [] : [{ text, strong: i % 2 === 1 }]));
+
+const rich = (s: string, wrap: (text: string, strong: boolean) => string): string =>
+  segments(s).map(({ text, strong }) => wrap(text, strong)).join("");
 const plainRich = (s: string) => rich(s, (t, strong) => (strong ? `<em>${esc(t)}</em>` : esc(t)));
 
 const NUMBER = /\d[\d,]*(?:\.\d+)?/;
@@ -132,7 +130,7 @@ function ring(el: ElOf<"ring">): string {
   );
 }
 
-const compact = (v: number) => (Number.isInteger(v) ? v.toLocaleString("en-US") : String(Math.round(v * 100) / 100));
+export const compact = (v: number) => (Number.isInteger(v) ? v.toLocaleString("en-US") : String(Math.round(v * 100) / 100));
 
 function chart(el: ElOf<"chart">): string {
   const { w, h, fs, rows, unit } = el;

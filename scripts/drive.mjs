@@ -24,6 +24,7 @@ const SCENARIOS = {
   step5: { script: "check-step5.mjs", entry: "/" },
   editor: { script: "check-editor.mjs", entry: "" },
   templates: { script: "check-templates.mjs", entry: "" },
+  export: { script: "check-export.mjs", entry: "" },
 };
 
 const freePort = () =>

@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { DeckViewer } from "@/components/deck/DeckViewer";
 import { UserMenu } from "@/components/auth/UserMenu";
+import { ExportPanel } from "@/components/deck/ExportPanel";
 import { SharePanel } from "@/components/deck/SharePanel";
 import { SAMPLE_DECK_ID } from "@/lib/deck/sample";
 import { requireUser } from "@/lib/auth/session";
@@ -16,14 +17,16 @@ async function ProtectedDeck({ params }: { params: PageProps<"/deck/[id]">["para
   const user = await requireUser(`/deck/${id}`);
   const deck = await getDeckOutline(user.id, id);
   if (!deck) notFound();
+  const editable = deck.kind === "canvas" && !deck.archivedAt;
   return (
     <DeckViewer
       deckId={deck.id}
       title={deck.title}
       outline={deck.slides}
       backHref="/"
-      editHref={deck.kind === "canvas" && !deck.archivedAt ? `/deck/${deck.id}/edit` : undefined}
+      editHref={editable ? `/deck/${deck.id}/edit` : undefined}
       share={deck.id !== SAMPLE_DECK_ID && !deck.archivedAt ? <SharePanel deckId={deck.id} /> : undefined}
+      exporter={<ExportPanel deckId={deck.id} powerPoint={editable} />}
       account={<UserMenu name={user.name} email={user.email} />}
     />
   );
