@@ -25,10 +25,9 @@ async function convert(image: ImageBitmap): Promise<Pick<Picture, "bytes" | "ext
   return { ext, bytes: await encode(canvas, `image/${ext}`) };
 }
 
-export async function officePicture(src: string): Promise<Picture | null> {
+async function read(src: string): Promise<Picture> {
   const blob = await fetch(src).then((res) => res.blob());
-  const image = await createImageBitmap(blob).catch(() => null);
-  if (!image) return null;
+  const image = await createImageBitmap(blob);
   try {
     const size = { w: image.width, h: image.height };
     if (blob.type === "image/png" || blob.type === "image/jpeg") {
@@ -39,3 +38,5 @@ export async function officePicture(src: string): Promise<Picture | null> {
     image.close();
   }
 }
+
+export const officePicture = (src: string): Promise<Picture | null> => read(src).catch(() => null);

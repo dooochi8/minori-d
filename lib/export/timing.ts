@@ -1,5 +1,5 @@
-import { letters } from "@/lib/canvas/render";
-import { MOTIONS, type MotionKey } from "@/lib/canvas/motion";
+import { letterCount } from "@/lib/canvas/metrics";
+import { LOOPS, MOTIONS, type MotionKey } from "@/lib/canvas/motion";
 import type { Anim, El } from "@/lib/canvas/schema";
 import type { Drawn } from "./shapes";
 import { tag } from "./xml";
@@ -19,7 +19,6 @@ type Effect = {
 };
 type Ids = () => number;
 
-const LOOPS = 3;
 const ms = (seconds: number) => Math.max(1, Math.round(seconds * 1000));
 const VISIBILITY = "style.visibility";
 
@@ -69,7 +68,6 @@ const loop = (an: Anim, preset: number, kind: "emph" | "path", steps: (dur: numb
   return [fade(an), { preset, kind, delay: an.d + an.t, repeat: LOOPS * 1000, steps: steps(ms(length)) }];
 };
 
-const letterCount = (el: El) => ("s" in el ? Math.max(letters(el.s.replace(/\*\*|\n/g, "")).length, 1) : 1);
 const px = (n: number, whole: number) => (n / whole).toFixed(4);
 
 function drawIn(el: El, an: Anim): Effect {
@@ -111,10 +109,11 @@ const EFFECTS: Record<MotionKey, (an: Anim, el: El) => Effect[]> = {
   ken: (an) => [fade(an)],
   spot: () => [],
   hold: (an) => [fade(an, an.t * 0.12), leave(an.d + an.t * 0.88, an.t * 0.12)],
-  move: (an) => [
-    enter(1, an, []),
-    { preset: 0, kind: "path", delay: an.d, steps: [travel(`M ${px(an.fx ?? -200, 1280)} ${px(an.fy ?? 160, 720)} L 0 0`, ms(an.t))] },
-  ],
+  move: (an) => {
+    const start = `${px(an.fx ?? -200, 1280)} ${px(an.fy ?? 160, 720)}`;
+    const wait: Effect[] = an.d > 0 ? [{ preset: 0, kind: "path", delay: 0, steps: [travel(`M ${start} L ${start}`, ms(an.d))] }] : [];
+    return [enter(1, { ...an, d: 0 }, []), ...wait, { preset: 0, kind: "path", delay: an.d, steps: [travel(`M ${start} L 0 0`, ms(an.t))] }];
+  },
   ripple: (an) => [
     enter(53, an, [...scaled([[0, 0.2], [100, 1]], ms(an.t)), filter("in", "fade", ms(an.t * 0.1))], { subtype: 16 }),
     leave(an.d + an.t * 0.3, an.t * 0.7),

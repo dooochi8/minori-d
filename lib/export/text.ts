@@ -1,5 +1,6 @@
 import { mix } from "@/lib/brand/color";
 import { textLayout } from "@/lib/canvas/frame";
+import { isLightFill, LINE_HEIGHT, LIST, MARK_STRENGTH, rollingNumber, SAID } from "@/lib/canvas/metrics";
 import { segments } from "@/lib/canvas/render";
 import type { Color, ElOf, Slot, Theme } from "@/lib/canvas/schema";
 import { hexOf, paint, solid } from "./paint";
@@ -7,10 +8,6 @@ import { emu, fontSize, tag, xmlText } from "./xml";
 
 const ANCHOR = { top: "t", middle: "ctr", bottom: "b" } as const;
 const ALIGN = { left: "l", center: "ctr", right: "r" } as const;
-const BULLET_INDENT = 1.15;
-const BULLET_GAP = 0.45;
-const MARK_STRENGTH = 0.42;
-const HEADING_LINE = 90;
 
 export type RunStyle = {
   fs: number;
@@ -37,17 +34,17 @@ export function runProps(name: "a:rPr" | "a:endParaRPr" | "a:defRPr", s: RunStyl
 
 export const run = (s: string, style: RunStyle, theme: Theme) => tag("a:r", {}, runProps("a:rPr", style, theme), tag("a:t", {}, xmlText(s) || " "));
 
-type ParagraphStyle = { al: keyof typeof ALIGN; big?: boolean; bullet?: { fs: number; first: boolean } };
+type ParagraphStyle = { al: keyof typeof ALIGN; line: number; bullet?: { fs: number; first: boolean; alpha?: number } };
 
 function paragraphProps(p: ParagraphStyle, theme: Theme): string {
-  const indent = p.bullet ? emu(p.bullet.fs * BULLET_INDENT) : 0;
+  const indent = p.bullet ? emu(p.bullet.fs * LIST.indent) : 0;
   return tag(
     "a:pPr",
     { marL: indent, indent: -indent, algn: ALIGN[p.al] },
-    p.big ? tag("a:lnSpc", {}, tag("a:spcPct", { val: HEADING_LINE * 1000 })) : "",
-    tag("a:spcBef", {}, tag("a:spcPts", { val: p.bullet && !p.bullet.first ? fontSize(p.bullet.fs * BULLET_GAP) : 0 })),
+    tag("a:lnSpc", {}, tag("a:spcPts", { val: fontSize(p.line) })),
+    tag("a:spcBef", {}, tag("a:spcPts", { val: p.bullet && !p.bullet.first ? fontSize(p.bullet.fs * LIST.gap) : 0 })),
     ...(p.bullet
-      ? [tag("a:buClr", {}, paint("accent", theme)), tag("a:buFont", { typeface: "Arial" }), tag("a:buChar", { char: "•" })]
+      ? [tag("a:buClr", {}, paint("accent", theme, p.bullet.alpha)), tag("a:buFont", { typeface: "Arial" }), tag("a:buChar", { char: "•" })]
       : [tag("a:buNone")]),
   );
 }
@@ -58,12 +55,18 @@ export const paragraph = (runs: string[], p: ParagraphStyle, end: RunStyle, them
 type TextEl = ElOf<"text"> | ElOf<"shape">;
 type Piece = { text: string; strong: boolean };
 
+const plain = (s: string): Piece[] => [{ text: s.replace(/\*\*/g, ""), strong: false }];
+
+function piecesOf(el: TextEl, s: string): Piece[] {
+  if (rollingNumber(el, s)) return plain(s);
+  const found = segments(s);
+  return el.an?.k === "mark" && !found.some((p) => p.strong) ? found.map((p) => ({ ...p, strong: true })) : found;
+}
+
 function linesOf(el: TextEl): Piece[][] {
-  const marksAll = el.an?.k === "mark" && !segments(el.s).some((p) => p.strong);
-  const pieces = (s: string): Piece[] => segments(s).map((p) => ({ ...p, strong: p.strong || marksAll }));
-  if (el.t === "text" && el.list) return el.s.split("\n").map(pieces);
+  if (el.t === "text" && el.list) return el.s.split("\n").map((line) => piecesOf(el, line));
   const lines: Piece[][] = [[]];
-  for (const { text, strong } of pieces(el.s)) {
+  for (const { text, strong } of piecesOf(el, el.s)) {
     text.split("\n").forEach((line, i) => {
       if (i > 0) lines.push([]);
       if (line) lines.at(-1)?.push({ text: line, strong });
@@ -73,9 +76,11 @@ function linesOf(el: TextEl): Piece[][] {
 }
 
 function strongStyle(el: TextEl, base: RunStyle, theme: Theme): RunStyle {
-  const paper = el.t === "shape" && el.fill ? hexOf(el.fill, theme) : theme.colors.bg;
-  if (el.an?.k === "mark") return { ...base, b: true, highlight: mix(paper, theme.colors.accent2, MARK_STRENGTH) };
-  const onFill = el.t === "shape" && !!el.fill && !["surface", "soft", "bg"].includes(el.fill);
+  if (el.an?.k === "mark") {
+    const paper = el.t === "shape" && el.fill ? hexOf(el.fill, theme) : theme.colors.bg;
+    return { ...base, b: true, highlight: mix(paper, theme.colors.accent2, (MARK_STRENGTH / 100) * (el.op ?? 1)) };
+  }
+  const onFill = el.t === "shape" && !isLightFill(el.fill);
   return onFill ? { ...base, b: true, underline: true } : { ...base, b: true, c: "accent" };
 }
 
@@ -93,7 +98,7 @@ export function textBody(el: TextEl, theme: Theme): string {
   const { va, al, big } = textLayout(el);
   const base: RunStyle = { fs: el.fs, c: el.c, b: el.b, font: el.font, alpha: el.op };
   const strong = strongStyle(el, base, theme);
-  const pad = el.t === "shape" && el.s ? { l: 20, t: 12, r: el.shape === "arrow" ? 36 : 20, b: 12 } : NO_INSETS;
+  const pad = el.t === "shape" && el.s ? { l: SAID.x, t: SAID.y, r: el.shape === "arrow" ? SAID.beforeArrowHead : SAID.x, b: SAID.y } : NO_INSETS;
   const isList = el.t === "text" && !!el.list;
   return tag(
     "p:txBody",
@@ -103,7 +108,7 @@ export function textBody(el: TextEl, theme: Theme): string {
     ...linesOf(el).map((line, i) =>
       paragraph(
         line.map((piece) => run(piece.text, piece.strong ? strong : base, theme)),
-        { al, big, bullet: isList ? { fs: el.fs, first: i === 0 } : undefined },
+        { al, line: el.fs * (big ? LINE_HEIGHT.big : LINE_HEIGHT.body), bullet: isList ? { fs: el.fs, first: i === 0, alpha: el.op } : undefined },
         base,
         theme,
       ),
@@ -111,19 +116,19 @@ export function textBody(el: TextEl, theme: Theme): string {
   );
 }
 
-export function slotBody(slot: Slot, prompt: string, heading: boolean, theme: Theme): string {
-  const style: RunStyle = { fs: slot.fs, c: slot.c, b: slot.b, font: heading ? "heading" : "body" };
-  const level = tag(
+export const slotLevel = (slot: Slot, heading: boolean, theme: Theme) =>
+  tag(
     "a:lvl1pPr",
     { marL: 0, indent: 0, algn: ALIGN[slot.al ?? "left"] },
     tag("a:buNone"),
-    runProps("a:defRPr", style, theme),
+    runProps("a:defRPr", { fs: slot.fs, c: slot.c, b: slot.b, font: heading ? "heading" : "body" }, theme),
   );
-  return tag(
+
+export const slotBody = (slot: Slot, prompt: string, heading: boolean, theme: Theme) =>
+  tag(
     "p:txBody",
     {},
     bodyProps(slot.va ?? "top", NO_INSETS),
-    tag("a:lstStyle", {}, level),
+    tag("a:lstStyle", {}, slotLevel(slot, heading, theme)),
     tag("a:p", {}, tag("a:r", {}, tag("a:rPr", { lang: "ja-JP", altLang: "en-US" }), tag("a:t", {}, xmlText(prompt)))),
   );
-}

@@ -446,6 +446,9 @@
   display: grid;
   gap: 8px;
 }
+.exportCheck input {
+  accent-color: var(--accent);
+}
 .exportCheck {
   display: flex;
   align-items: center;

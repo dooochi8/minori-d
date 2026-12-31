@@ -1,5 +1,6 @@
 import { inFrame } from "@/lib/canvas/frame";
 import { ICONS } from "@/lib/canvas/icons";
+import { ARROW_HEAD, CELL, ICON, LINE_HEIGHT, RING } from "@/lib/canvas/metrics";
 import { segments } from "@/lib/canvas/render";
 import type { El, ElOf, SlideDoc, Theme } from "@/lib/canvas/schema";
 import { paint, solid } from "./paint";
@@ -15,10 +16,6 @@ export type PartLinks = {
 export type Placeholder = { type?: string; idx?: number };
 export type Drawn = { id: number; xml: string; build: "text" | "chart" | null; filled: boolean };
 
-const ARROW_HEAD = 28;
-const ICON_SIZE = 24;
-const ICON_STROKE = 1.8;
-const RING = { size: 100, radius: 43, stroke: 11 };
 const MAX_CORNER = 50000;
 
 const label = (s: string) => s.replace(/\*\*/g, "").replace(/\s+/g, " ").trim().slice(0, 40);
@@ -70,7 +67,7 @@ function box(el: ElOf<"shape">, id: number, theme: Theme): string {
       form,
       el.fill ? solid(el.fill, theme, el.op) : tag("a:noFill"),
       tag("a:ln", el.stroke ? { w: emu(2) } : {}, el.stroke ? solid(el.stroke, theme, el.op) : tag("a:noFill")),
-      el.sh && el.fill ? shadow : "",
+      el.sh && el.fill && el.shape !== "arrow" ? shadow : "",
     ),
     textBody(el, theme),
   );
@@ -122,7 +119,7 @@ function drawPath(d: string): string {
     if (s.k === "C") return tag("a:cubicBezTo", {}, pt(s.a), pt(s.b), pt(s.to));
     return tag(s.k === "M" ? "a:moveTo" : "a:lnTo", {}, pt(s.to));
   };
-  return tag("a:path", { w: ICON_SIZE * 1000, h: ICON_SIZE * 1000, fill: "none" }, ...parsePath(d).map(draw));
+  return tag("a:path", { w: ICON.size * 1000, h: ICON.size * 1000, fill: "none" }, ...parsePath(d).map(draw));
 }
 
 function icon(el: ElOf<"icon">, id: number, theme: Theme): string {
@@ -137,15 +134,20 @@ function icon(el: ElOf<"icon">, id: number, theme: Theme): string {
       frame("a:xfrm", at, el.rot),
       tag("a:custGeom", {}, tag("a:avLst"), tag("a:gdLst"), tag("a:ahLst"), tag("a:cxnLst"), tag("a:rect", { l: "0", t: "0", r: "r", b: "b" }), tag("a:pathLst", {}, ...ICONS[el.n].map(drawPath))),
       tag("a:noFill"),
-      tag("a:ln", { w: emu((at.w * ICON_STROKE) / ICON_SIZE), cap: "rnd" }, solid(el.c, theme, el.op), tag("a:round")),
+      tag("a:ln", { w: emu((at.w * ICON.stroke) / ICON.size), cap: "rnd" }, solid(el.c, theme, el.op), tag("a:round")),
     ),
   );
 }
 
 export function group(id: number, name: string, b: Box, rot: number | undefined, children: string[]): string {
-  const at = frame("a:xfrm", b, rot).replace("</a:xfrm>", "");
-  const inner = tag("a:chOff", { x: emu(b.x), y: emu(b.y) }) + tag("a:chExt", { cx: emu(b.w), cy: emu(b.h) });
-  return tag("p:grpSp", {}, tag("p:nvGrpSpPr", {}, names(id, name), tag("p:cNvGrpSpPr"), placeholder(undefined)), tag("p:grpSpPr", {}, `${at}${inner}</a:xfrm>`), ...children);
+  const inner = [tag("a:chOff", { x: emu(b.x), y: emu(b.y) }), tag("a:chExt", { cx: emu(b.w), cy: emu(b.h) })];
+  return tag(
+    "p:grpSp",
+    {},
+    tag("p:nvGrpSpPr", {}, names(id, name), tag("p:cNvGrpSpPr"), placeholder(undefined)),
+    tag("p:grpSpPr", {}, frame("a:xfrm", b, rot, ...inner)),
+    ...children,
+  );
 }
 
 function ring(el: ElOf<"ring">, nextId: () => number, theme: Theme): Drawn {
@@ -181,28 +183,28 @@ const graphic = (id: number, name: string, b: Box, uri: string, data: string) =>
 
 function table(el: ElOf<"table">, id: number, theme: Theme): string {
   const columns = Math.max(...el.rows.map((r) => r.length));
-  const cell = (s: string, header: boolean, first: boolean) => {
+  const cell = (s: string | undefined, header: boolean, first: boolean) => {
     const style: RunStyle = { fs: el.fs, c: header ? "onAccent" : el.c, b: header || first, alpha: el.op };
-    const runs = segments(s).map((p) => run(p.text, p.strong ? { ...style, i: true } : style, theme));
+    const runs = segments((s ?? "").replace(/\s*\n\s*/g, " ")).map((p) => run(p.text, p.strong ? { ...style, i: true } : style, theme));
     const none = (side: string) => tag(`a:${side}`, { w: 0 }, tag("a:noFill"));
     return tag(
       "a:tc",
       {},
-      tag("a:txBody", {}, tag("a:bodyPr"), tag("a:lstStyle"), paragraph(runs, { al: "left" }, style, theme)),
+      tag("a:txBody", {}, tag("a:bodyPr"), tag("a:lstStyle"), paragraph(runs, { al: "left", line: el.fs * LINE_HEIGHT.body }, style, theme)),
       tag(
         "a:tcPr",
-        { marL: emu(el.fs * 0.8), marR: emu(el.fs * 0.8), marT: emu(el.fs * 0.5), marB: emu(el.fs * 0.5), anchor: "ctr" },
+        { marL: emu(el.fs * CELL.x), marR: emu(el.fs * CELL.x), marT: emu(el.fs * CELL.y), marB: emu(el.fs * CELL.y), anchor: "ctr" },
         none("lnL"),
         none("lnR"),
         none("lnT"),
-        header ? none("lnB") : tag("a:lnB", { w: emu(1) }, solid("line", theme, el.op)),
-        header ? solid("accent", theme, el.op) : tag("a:noFill"),
+        header || s === undefined ? none("lnB") : tag("a:lnB", { w: emu(1) }, solid("line", theme, el.op)),
+        header && s !== undefined ? solid("accent", theme, el.op) : tag("a:noFill"),
       ),
     );
   };
   const grid = tag("a:tblGrid", {}, ...Array.from({ length: columns }, () => tag("a:gridCol", { w: emu(el.w / columns) })));
   const rows = el.rows.map((r, i) =>
-    tag("a:tr", { h: emu(el.h / el.rows.length) }, ...Array.from({ length: columns }, (_, j) => cell(r[j] ?? "", i === 0, j === 0))),
+    tag("a:tr", { h: emu(el.h / el.rows.length) }, ...Array.from({ length: columns }, (_, j) => cell(r[j], i === 0, j === 0))),
   );
   return graphic(id, "表", el, TABLE_URI, tag("a:tbl", {}, tag("a:tblPr", { firstRow: true, firstCol: true }), grid, ...rows));
 }
@@ -234,6 +236,9 @@ export function drawElement(el: El, nextId: () => number, theme: Theme, links: P
   }
 }
 
-export const visibleParts = (doc: SlideDoc, motion: boolean) => doc.els.filter((e) => inFrame(e) && (motion || e.an?.k !== "ripple"));
+const seen = (e: El, motion: boolean) => inFrame(motion ? e : { ...e, an: undefined }) && (motion || e.an?.k !== "ripple");
+export const visibleParts = (doc: SlideDoc, motion: boolean) => doc.els.filter((e) => seen(e, motion));
+
+export const straightened = (e: El) => (e.t === "table" || e.t === "chart") && !!e.rot && e.rot % 360 !== 0;
 
 export const paper = (c: Parameters<typeof paint>[0], theme: Theme) => tag("p:bg", {}, tag("p:bgPr", {}, solid(c, theme), tag("a:effectLst")));

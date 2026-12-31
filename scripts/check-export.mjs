@@ -4,7 +4,8 @@ import { createRequire } from "node:module";
 import { readFileSync, writeFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { strFromU8, unzipSync } from "fflate";
-import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
+import { getDocument, OPS } from "pdfjs-dist/legacy/build/pdf.mjs";
+import { sessionFor } from "./session.mjs";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright");
@@ -41,7 +42,13 @@ const pdfOf = async (target, name) => {
   for (let i = 1; i <= doc.numPages; i++) {
     const sheet = await doc.getPage(i);
     const { width, height } = sheet.getViewport({ scale: 1 });
-    pages.push({ ratio: width / height, text: (await sheet.getTextContent()).items.map((t) => t.str).join("") });
+    const { fnArray, argsArray } = await sheet.getOperatorList();
+    pages.push({
+      ratio: width / height,
+      text: (await sheet.getTextContent()).items.map((t) => t.str).join(""),
+      fills: argsArray.filter((_, k) => fnArray[k] === OPS.setFillRGBColor).map((args) => String(args[0]).toLowerCase()),
+      pictures: fnArray.filter((f) => f === OPS.paintImageXObject).length,
+    });
   }
   return pages;
 };
@@ -110,6 +117,9 @@ try {
   assert.ok(pages.every((p) => Math.abs(p.ratio - 16 / 9) < 0.01 && p.text.trim() !== ""));
   const all = pages.map((p) => p.text).join("");
   assert.ok(!all.includes(NOTES) && !all.includes(ASIDE) && !all.includes("読み込んで") && !all.includes("準備ができました"));
+  assert.equal(pages[0].pictures, 1);
+  assert.ok(pages[1].fills.includes("#a65c3a"), pages[1].fills.join());
+  step("PDF に、背景の色と画像が残る");
   step("画面で作った資料を、1 枚 1 ページの PDF にできる。台本とアプリの部品は出ず、白紙のページもない");
   await popup.close();
 
@@ -117,24 +127,46 @@ try {
   await page.getByRole("button", { name: "書き出す" }).click();
   assert.equal(await page.getByRole("button", { name: "PowerPoint を作る" }).count(), 0);
   const sample = await openPrint(page);
-  assert.equal((await pdfOf(sample, "html")).length, 5);
+  const html = await pdfOf(sample, "html");
+  assert.equal(html.length, 5);
+  assert.equal(html[2].pictures, 1);
+  assert.ok(html[4].fills.includes("#172033"), html[4].fills.join());
   await sample.close();
   step("取り込んだ HTML の資料は、PDF だけを出せる");
 
   await ctx.route(`**/api/decks/${id}/slides/2?notes=0`, (route) => route.abort(), { times: 1 });
   const broken = await ctx.newPage();
   await broken.goto(`${base}/deck/${id}/print`);
-  await broken.getByText("1 枚を読み込めませんでした").waitFor();
+  await broken.getByText("読み込めなかったページ：2").waitFor();
   assert.equal(await broken.evaluate(() => window.printed), 0);
   await broken.getByRole("button", { name: "もう一度読み込む" }).click();
   await broken.waitForFunction(() => window.printed === 1);
   step("読めないページがあるうちは印刷せず、読み直すと印刷に進む");
 
+  await page.goto(`${base}/deck/${id}`, { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "書き出す" }).click();
+  await page.getByRole("button", { name: "共有" }).click();
+  assert.equal(await page.getByRole("dialog").count(), 1);
+  await page.getByRole("button", { name: "リンクを作る（30 日）" }).click();
+  const link = await page.getByTestId("share-url").inputValue();
+  await page.keyboard.press("Escape");
+  assert.equal(await page.getByRole("dialog").count(), 0);
+  step("「書き出す」と「共有」は、どちらか 1 つだけ開き、Esc で閉じる");
+
   const stranger = await browser.newContext();
+  const visitor = await stranger.newPage();
+  await visitor.goto(link, { waitUntil: "networkidle" });
+  await visitor.getByRole("button", { name: "次のスライド" }).waitFor();
+  assert.equal(await visitor.getByRole("button", { name: "書き出す" }).count(), 0);
   const visit = await stranger.request.get(`${base}/deck/${id}/print`, { maxRedirects: 0 });
   assert.equal(visit.status(), 307);
+  const { cookie } = await sessionFor("other@example.com");
+  await stranger.addCookies([{ name: "better-auth.session_token", value: cookie, url: base }]);
+  await visitor.goto(`${base}/deck/${id}/print`, { waitUntil: "networkidle" });
+  assert.equal(await visitor.getByTestId("print-sheet").count(), 0);
+  assert.ok(!(await visitor.content()).includes(HEAD));
   await stranger.close();
-  step("ログインしていない人は、PDF 用のページを開けない");
+  step("共有のページに「書き出す」は出ず、ログインしていない人とほかの人は PDF 用のページを開けない");
 
   assert.deepEqual(outside, []);
   assert.deepEqual(errors.filter((e) => !e.includes("ERR_FAILED")), []);

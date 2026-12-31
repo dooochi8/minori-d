@@ -12,7 +12,7 @@ const PAPER = `@page{size:${SLIDE_WIDTH}px ${SLIDE_HEIGHT}px;margin:0}`;
 const AT_ONCE = 4;
 
 export function PrintDeck({ deckId, title, outline }: Props) {
-  const { store, failed, ensure } = useSlideStore(deckId, { notes: false });
+  const { store, failed, ensure, forgetFailures } = useSlideStore(deckId, { notes: false });
   const [drawn, setDrawn] = useState<ReadonlySet<number>>(new Set());
   const total = outline.length;
   const ready = total > 0 && drawn.size === total;
@@ -38,15 +38,16 @@ export function PrintDeck({ deckId, title, outline }: Props) {
     <div className={styles.page}>
       <style>{PAPER}</style>
       <header className={styles.bar}>
+        <h1 className={styles.title}>{title}</h1>
         <span role="status" data-testid="print-state">
           {failed.size > 0
-            ? `${failed.size} 枚を読み込めませんでした`
+            ? `読み込めなかったページ：${[...failed].sort((a, b) => a - b).join("、")}`
             : ready
               ? `${total} 枚の準備ができました。印刷の画面で、送信先を「PDF に保存」にしてください。`
               : `読み込んでいます…（${drawn.size} / ${total}）`}
         </span>
         {failed.size > 0 ? (
-          <button type="button" className="btn small" onClick={() => failed.forEach((index) => ensure(index))}>もう一度読み込む</button>
+          <button type="button" className="btn small" onClick={forgetFailures}>もう一度読み込む</button>
         ) : (
           <button type="button" className="btn small" disabled={!ready} onClick={() => window.print()}>印刷の画面を開く</button>
         )}

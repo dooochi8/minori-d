@@ -14,7 +14,7 @@ type Motion = {
   /** 現れたあとに繰り返す、1 回の長さ（秒） */
   loop?: number;
 };
-const LOOPS = 3;
+export const LOOPS = 3;
 /** ケンバーンズは、長さの指定にかかわらず、この秒数で寄る */
 const KEN = 6;
 

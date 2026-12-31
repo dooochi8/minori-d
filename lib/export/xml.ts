@@ -30,8 +30,8 @@ export const inset = (b: Box, by: number): Box => ({
   x: b.x + by, y: b.y + by, w: Math.max(b.w - by * 2, 0), h: Math.max(b.h - by * 2, 0),
 });
 
-export const frame = (name: "a:xfrm" | "p:xfrm", b: Box, rot = 0) =>
-  tag(name, { rot: angle(rot) || undefined }, tag("a:off", { x: emu(b.x), y: emu(b.y) }), tag("a:ext", { cx: emu(b.w), cy: emu(b.h) }));
+export const frame = (name: "a:xfrm" | "p:xfrm", b: Box, rot = 0, ...children: string[]) =>
+  tag(name, { rot: angle(rot) || undefined }, tag("a:off", { x: emu(b.x), y: emu(b.y) }), tag("a:ext", { cx: emu(b.w), cy: emu(b.h) }), ...children);
 
 const REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 export const NS = {

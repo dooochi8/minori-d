@@ -5,6 +5,7 @@
 import { CANVAS_OPEN } from "./css";
 import { inFrame, textLayout } from "./frame";
 import { ICONS } from "./icons";
+import { acrossFrame, compact, ICON, isLightFill, letterCount, letters, RING, rollingNumber, uprightFrame } from "./metrics";
 import { COLOR_TOKENS, type Color, type El, type ElOf, type SlideDoc, type Theme } from "./schema";
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -25,19 +26,12 @@ export function themeVars(theme: Theme): string {
   ].join(";");
 }
 
-const segmenter = typeof Intl !== "undefined" && "Segmenter" in Intl ? new Intl.Segmenter("ja", { granularity: "grapheme" }) : null;
-/** 絵文字を壊さずに 1 文字ずつに分ける */
-export const letters = (s: string): string[] =>
-  segmenter ? [...segmenter.segment(s)].map((x) => x.segment) : Array.from(s);
-
 export const segments = (s: string): { text: string; strong: boolean }[] =>
   s.split(/\*\*([^*]+)\*\*/).flatMap((text, i) => (text === "" ? [] : [{ text, strong: i % 2 === 1 }]));
 
 const rich = (s: string, wrap: (text: string, strong: boolean) => string): string =>
   segments(s).map(({ text, strong }) => wrap(text, strong)).join("");
 const plainRich = (s: string) => rich(s, (t, strong) => (strong ? `<em>${esc(t)}</em>` : esc(t)));
-
-const NUMBER = /\d[\d,]*(?:\.\d+)?/;
 
 function formatLike(sample: string, value: number): string {
   const decimals = sample.split(".")[1]?.length ?? 0;
@@ -95,12 +89,11 @@ function textInner(el: ElOf<"text"> | ElOf<"shape">): string {
       const marked = /\*\*[^*]+\*\*/.test(s) ? s : `**${s}**`;
       return rich(marked, (t, strong) => (strong ? `<em><span class="hl">${esc(t)}</span></em>` : esc(t)));
     }
-    if (kind === "count" || kind === "slot") {
-      const m = NUMBER.exec(s);
-      if (m && m[0].replace(/\D/g, "").length <= 15) {
-        const reel = kind === "count" ? countReel(m[0]) : slotReels(m[0]);
-        return plainRich(s.slice(0, m.index).replace(/\*\*/g, "")) + reel + plainRich(s.slice(m.index + m[0].length).replace(/\*\*/g, ""));
-      }
+    const rolling = rollingNumber(el, s);
+    if (rolling) {
+      const { index, sample } = rolling;
+      const reel = kind === "count" ? countReel(sample) : slotReels(sample);
+      return plainRich(s.slice(0, index).replace(/\*\*/g, "")) + reel + plainRich(s.slice(index + sample.length).replace(/\*\*/g, ""));
     }
     return plainRich(s);
   };
@@ -124,13 +117,11 @@ function ring(el: ElOf<"ring">): string {
   const label =
     el.an?.k === "count" || el.an?.k === "draw" ? `${countReel(String(el.p))}%` : `${el.p}%`;
   return (
-    `<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="43" fill="none" stroke="var(--t-soft)" stroke-width="11"/>` +
-    `<circle class="stroke" cx="50" cy="50" r="43" fill="none" stroke="${cssColor(el.c)}" stroke-width="11" stroke-linecap="${el.p > 0 ? "round" : "butt"}" pathLength="100" style="stroke-dasharray:${num(el.p)} 200;--len:${num(el.p)}" transform="rotate(-90 50 50)"${el.p > 0 ? "" : ' opacity="0"'}/></svg>` +
+    `<svg viewBox="0 0 ${RING.size} ${RING.size}" aria-hidden="true"><circle cx="50" cy="50" r="${RING.radius}" fill="none" stroke="var(--t-soft)" stroke-width="${RING.stroke}"/>` +
+    `<circle class="stroke" cx="50" cy="50" r="${RING.radius}" fill="none" stroke="${cssColor(el.c)}" stroke-width="${RING.stroke}" stroke-linecap="${el.p > 0 ? "round" : "butt"}" pathLength="100" style="stroke-dasharray:${num(el.p)} 200;--len:${num(el.p)}" transform="rotate(-90 50 50)"${el.p > 0 ? "" : ' opacity="0"'}/></svg>` +
     `<div class="tx middle center bold m-count" style="position:absolute;inset:0;font-size:${num(el.fs)}px;color:var(--t-ink)"><div>${label}</div></div>`
   );
 }
-
-export const compact = (v: number) => (Number.isInteger(v) ? v.toLocaleString("en-US") : String(Math.round(v * 100) / 100));
 
 function chart(el: ElOf<"chart">): string {
   const { w, h, fs, rows, unit } = el;
@@ -141,25 +132,19 @@ function chart(el: ElOf<"chart">): string {
     `<text x="${num(x)}" y="${num(y)}" font-size="${num(fs)}" ${opts}>${esc(s)}</text>`;
   const out: string[] = [];
   if (el.kind === "hbar") {
-    const left = Math.min(w * 0.32, Math.max(...rows.map((r) => letters(r.l).length)) * fs + 20);
-    const right = fs * 5;
-    const row = h / n;
-    const thick = Math.min(row * 0.62, 64);
+    const { left, right, step, thick } = acrossFrame(el);
     rows.forEach((r, i) => {
-      const y = i * row + (row - thick) / 2;
+      const y = i * step + (step - thick) / 2;
       const len = Math.max((w - left - right) * (r.v / max), 2);
       out.push(label(left - 16, y + thick / 2 + fs * 0.36, r.l, `text-anchor="end" fill="var(--t-ink)"`));
       out.push(`<rect class="bar across" style="--p:${num(i / n)}" x="${num(left)}" y="${num(y)}" width="${num(len)}" height="${num(thick)}" rx="${num(Math.min(8, thick / 4))}" fill="${color}"/>`);
       out.push(label(left + len + 12, y + thick / 2 + fs * 0.36, compact(r.v) + unit, `class="dot" style="--p:${num(0.3 + i / n / 2)}" font-weight="700" fill="var(--t-ink)"`));
     });
   } else {
-    const top = fs * 1.8;
-    const bottom = h - fs * 1.9;
-    const col = w / n;
+    const { top, bottom, step, thick } = uprightFrame(el);
     out.push(`<line x1="0" x2="${num(w)}" y1="${num(bottom)}" y2="${num(bottom)}" stroke="var(--t-line)" stroke-width="2"/>`);
-    const points = rows.map((r, i) => ({ x: col * (i + 0.5), y: bottom - (bottom - top) * (r.v / max), r }));
+    const points = rows.map((r, i) => ({ x: step * (i + 0.5), y: bottom - (bottom - top) * (r.v / max), r }));
     if (el.kind === "bar") {
-      const thick = Math.min(col * 0.56, 110);
       points.forEach((p, i) => {
         out.push(`<rect class="bar" style="--p:${num(i / n)}" x="${num(p.x - thick / 2)}" y="${num(p.y)}" width="${num(thick)}" height="${num(Math.max(bottom - p.y, 1))}" rx="${num(Math.min(10, thick / 6))}" fill="${color}"/>`);
       });
@@ -190,14 +175,14 @@ function body(el: El): [string, string, string] {
         el.fill ? `background:${cssColor(el.fill)}` : "",
         el.stroke ? `border:2px solid ${cssColor(el.stroke)}` : "",
       ];
-      const light = !el.fill || ["surface", "soft", "bg"].includes(el.fill);
+      const light = isLightFill(el.fill);
       const cls = `${textClass(el)} shape ${el.shape} ${el.s ? "said" : ""} ${el.sh ? "shadow" : ""} ${light ? "" : "onfill"}`;
       return [cls, style.filter(Boolean).join(";"), el.s ? textInner(el) : ""];
     }
     case "image":
       return [`im ${el.fit ?? "cover"}`, `border-radius:${num(el.r ?? 0)}px`, `<img src="${esc(el.src)}" alt="${esc(el.alt ?? "")}">`];
     case "icon":
-      return ["", `color:${cssColor(el.c)}`, `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[el.n].map((d) => `<path class="stroke" pathLength="100" d="${d}"/>`).join("")}</svg>`];
+      return ["", `color:${cssColor(el.c)}`, `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${ICON.stroke}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[el.n].map((d) => `<path class="stroke" pathLength="100" d="${d}"/>`).join("")}</svg>`];
     case "table":
       return ["", `font-size:${num(el.fs)}px;color:${cssColor(el.c)}`, `<table>${el.rows
         .map((r, i) => `<tr>${r.map((c) => (i === 0 ? `<th>${plainRich(c)}</th>` : `<td>${plainRich(c)}</td>`)).join("")}</tr>`)
@@ -216,8 +201,7 @@ function motionAttrs(el: El, spot: SpotRange | null): [string, string] {
   if (!an) return ["", ""];
   const vars = [`--d:${num(an.d)}s`, `--t:${num(an.t)}s`];
   if (an.k === "type" || an.k === "chars") {
-    const count = "s" in el ? Math.max(letters(el.s.replace(/\*\*|\n/g, "")).length, 1) : 1;
-    vars.push(`--step:${(an.t / count).toFixed(4)}s`);
+    vars.push(`--step:${(an.t / letterCount(el)).toFixed(4)}s`);
   }
   if (an.k === "count" || el.t === "ring") vars.push(`--n:${COUNT_FRAMES}`);
   if (an.k === "move") vars.push(`--fx:${num(an.fx ?? -200)}px`, `--fy:${num(an.fy ?? 160)}px`);

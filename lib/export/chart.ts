@@ -1,27 +1,14 @@
-import { strToU8, zipSync } from "fflate";
-import { letters } from "@/lib/canvas/render";
+import { acrossFrame, compact, uprightFrame } from "@/lib/canvas/metrics";
 import type { ElOf, Theme } from "@/lib/canvas/schema";
+import { OfficePackage } from "./package";
 import { solid } from "./paint";
-import { emu, fontSize, NS, percent, Rels, tag, xmlFile, xmlText } from "./xml";
+import { emu, fontSize, NS, Rels, tag, xmlText } from "./xml";
 
 const SHEET_NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 const SHEET_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml";
-const BARS = { bar: { share: 0.56, max: 110 }, hbar: { share: 0.62, max: 64 } };
 const MAX_GAP = 500;
-const LABEL_LIMIT = 0.32;
 
 type Chart = ElOf<"chart">;
-
-export const contentTypes = (defaults: Record<string, string>, overrides: Record<string, string>) =>
-  xmlFile(
-    tag(
-      "Types",
-      { xmlns: "http://schemas.openxmlformats.org/package/2006/content-types" },
-      ...Object.entries({ rels: "application/vnd.openxmlformats-package.relationships+xml", xml: "application/xml", ...defaults })
-        .map(([ext, type]) => tag("Default", { Extension: ext, ContentType: type })),
-      ...Object.entries(overrides).map(([path, type]) => tag("Override", { PartName: `/${path}`, ContentType: type })),
-    ),
-  );
 
 export function chartWorkbook(el: Chart): Uint8Array {
   const words = (ref: string, s: string) => tag("c", { r: ref, t: "inlineStr" }, tag("is", {}, tag("t", { "xml:space": "preserve" }, xmlText(s))));
@@ -29,38 +16,30 @@ export function chartWorkbook(el: Chart): Uint8Array {
     tag("row", { r: 1 }, words("A1", "項目"), words("B1", seriesName(el))),
     ...el.rows.map((row, i) => tag("row", { r: i + 2 }, words(`A${i + 2}`, row.l), tag("c", { r: `B${i + 2}` }, tag("v", {}, String(row.v))))),
   ];
-  const root = new Rels();
-  root.add("officeDocument", "xl/workbook.xml");
+  const file = new OfficePackage();
+  file.root.add("officeDocument", "xl/workbook.xml");
   const book = new Rels();
-  const sheet = book.add("worksheet", "worksheets/sheet1.xml");
-  const files: Record<string, string> = {
-    "[Content_Types].xml": contentTypes({}, {
-      "xl/workbook.xml": `${SHEET_TYPE}.sheet.main+xml`,
-      "xl/worksheets/sheet1.xml": `${SHEET_TYPE}.worksheet+xml`,
-    }),
-    "_rels/.rels": root.xml(),
-    "xl/workbook.xml": xmlFile(
-      tag("workbook", { xmlns: SHEET_NS, "xmlns:r": NS["xmlns:r"] }, tag("sheets", {}, tag("sheet", { name: "Sheet1", sheetId: 1, "r:id": sheet }))),
-    ),
-    "xl/_rels/workbook.xml.rels": book.xml(),
-    "xl/worksheets/sheet1.xml": xmlFile(tag("worksheet", { xmlns: SHEET_NS }, tag("sheetData", {}, ...rows))),
-  };
-  return zipSync(Object.fromEntries(Object.entries(files).map(([path, s]) => [path, strToU8(s)])));
+  const sheet = tag("sheet", { name: "Sheet1", sheetId: 1, "r:id": book.add("worksheet", "worksheets/sheet1.xml") });
+  file.put("xl/workbook.xml", tag("workbook", { xmlns: SHEET_NS, "xmlns:r": NS["xmlns:r"] }, tag("sheets", {}, sheet)), `${SHEET_TYPE}.sheet.main+xml`, book);
+  file.put("xl/worksheets/sheet1.xml", tag("worksheet", { xmlns: SHEET_NS }, tag("sheetData", {}, ...rows)), `${SHEET_TYPE}.worksheet+xml`);
+  return file.zip();
 }
 
 const seriesName = (el: Chart) => (el.unit ? `値（${el.unit}）` : "値");
 
-function valueFormat(el: Chart): string {
-  const number = el.rows.every((r) => Number.isInteger(r.v)) ? "#,##0" : "General";
-  return el.unit ? `${number}"${el.unit.replace(/["\\]/g, "")}"` : number;
+const WHOLE = "#,##0";
+function numberFormat(v: number): string {
+  if (Number.isInteger(v)) return WHOLE;
+  const decimals = compact(v).split(".")[1]?.length ?? 0;
+  return decimals ? `0.${"0".repeat(decimals)}` : "0";
 }
+const withUnit = (format: string, unit: string) => (unit ? `${format}"${unit.replace(/["\\]/g, "")}"` : format);
 
 export function chartXml(el: Chart, theme: Theme, workbook: string): string {
   const flat = el.kind === "hbar";
   const line = el.kind === "line";
   const alpha = el.op;
   const color = solid(el.c, theme, alpha);
-  const format = valueFormat(el);
   const count = el.rows.length;
   const words = (c: "ink" | "muted", b: boolean) =>
     tag(
@@ -71,10 +50,8 @@ export function chartXml(el: Chart, theme: Theme, workbook: string): string {
       tag("a:p", {}, tag("a:pPr", {}, tag("a:defRPr", { sz: fontSize(el.fs), b }, solid(c, theme, alpha), tag("a:latin", { typeface: "+mn-lt" }), tag("a:ea", { typeface: "+mn-ea" }))), tag("a:endParaRPr", { lang: "ja-JP" })),
     );
   const points = (value: (i: number) => string) => el.rows.map((_, i) => tag("c:pt", { idx: i }, tag("c:v", {}, value(i)))).join("");
-  const labels = tag(
-    "c:dLbls",
-    {},
-    tag("c:numFmt", { formatCode: format, sourceLinked: false }),
+  const labelStyle = (format: string) => [
+    tag("c:numFmt", { formatCode: withUnit(format, el.unit), sourceLinked: false }),
     tag("c:spPr", {}, tag("a:noFill"), tag("a:ln", {}, tag("a:noFill"))),
     words("ink", true),
     tag("c:dLblPos", { val: line ? "t" : "outEnd" }),
@@ -84,7 +61,12 @@ export function chartXml(el: Chart, theme: Theme, workbook: string): string {
     tag("c:showSerName", { val: 0 }),
     tag("c:showPercent", { val: 0 }),
     tag("c:showBubbleSize", { val: 0 }),
-  );
+  ];
+  const ownLabels = el.rows.flatMap(({ v }, i) => {
+    const format = numberFormat(v);
+    return format === WHOLE ? [] : [tag("c:dLbl", {}, tag("c:idx", { val: i }), ...labelStyle(format))];
+  });
+  const labels = tag("c:dLbls", {}, ...ownLabels, ...labelStyle(WHOLE));
   const stroke = tag("a:ln", { w: emu(5), cap: "rnd" }, color, tag("a:round"));
   const series = tag(
     "c:ser",
@@ -123,6 +105,7 @@ export function chartXml(el: Chart, theme: Theme, workbook: string): string {
     tag("c:auto", { val: 0 }),
     tag("c:lblAlgn", { val: "ctr" }),
     tag("c:lblOffset", { val: 100 }),
+    tag("c:tickLblSkip", { val: 1 }),
     tag("c:noMultiLvlLbl", { val: 1 }),
   );
   const values = tag(
@@ -140,56 +123,44 @@ export function chartXml(el: Chart, theme: Theme, workbook: string): string {
     tag("c:crosses", { val: "autoZero" }),
     tag("c:crossBetween", { val: "between" }),
   );
-  return xmlFile(
+  return tag(
+    "c:chartSpace",
+    { "xmlns:c": "http://schemas.openxmlformats.org/drawingml/2006/chart", "xmlns:a": NS["xmlns:a"], "xmlns:r": NS["xmlns:r"] },
+    tag("c:date1904", { val: 0 }),
+    tag("c:roundedCorners", { val: 0 }),
     tag(
-      "c:chartSpace",
-      { "xmlns:c": "http://schemas.openxmlformats.org/drawingml/2006/chart", "xmlns:a": NS["xmlns:a"], "xmlns:r": NS["xmlns:r"] },
-      tag("c:date1904", { val: 0 }),
-      tag("c:roundedCorners", { val: 0 }),
-      tag(
-        "c:chart",
-        {},
-        tag("c:autoTitleDeleted", { val: 1 }),
-        tag("c:plotArea", {}, plotLayout(el), plot, category, values),
-        tag("c:plotVisOnly", { val: 1 }),
-        tag("c:dispBlanksAs", { val: "gap" }),
-      ),
-      tag("c:spPr", {}, tag("a:noFill"), tag("a:ln", {}, tag("a:noFill"))),
-      tag("c:externalData", { "r:id": workbook }, tag("c:autoUpdate", { val: 0 })),
+      "c:chart",
+      {},
+      tag("c:autoTitleDeleted", { val: 1 }),
+      tag("c:plotArea", {}, plotLayout(el), plot, category, values),
+      tag("c:plotVisOnly", { val: 1 }),
+      tag("c:dispBlanksAs", { val: "gap" }),
     ),
+    tag("c:spPr", {}, tag("a:noFill"), tag("a:ln", {}, tag("a:noFill"))),
+    tag("c:externalData", { "r:id": workbook }, tag("c:autoUpdate", { val: 0 })),
   );
 }
 
 function gapWidth(el: Chart): number {
-  const { share, max } = el.kind === "hbar" ? BARS.hbar : BARS.bar;
-  const step = Math.max((el.kind === "hbar" ? el.h : el.w) / el.rows.length, 1);
-  const thick = Math.min(step * share, max);
-  return Math.min(Math.round(((step - thick) / thick) * 100), MAX_GAP);
+  const { step, thick } = el.kind === "hbar" ? acrossFrame(el) : uprightFrame(el);
+  return thick > 0 ? Math.min(Math.round(((step - thick) / thick) * 100), MAX_GAP) : MAX_GAP;
 }
 
+function plotArea(el: Chart): { x: number; y: number; w: number; h: number } {
+  const [w, h] = [Math.max(el.w, 1), Math.max(el.h, 1)];
+  if (el.kind === "hbar") {
+    const { left, right } = acrossFrame(el);
+    return { x: left / w, y: 0, w: (w - left - right) / w, h: 1 };
+  }
+  const { top, bottom } = uprightFrame(el);
+  return { x: 0, y: top / h, w: 1, h: (bottom - top) / h };
+}
+
+const MIN_PLOT = 0.1;
 function plotLayout(el: Chart): string {
-  const { w, h, fs } = el;
-  const across = (px: number) => Math.min(px / Math.max(w, 1), 0.45);
-  const down = (px: number) => Math.min(px / Math.max(h, 1), 0.45);
-  const longest = Math.max(...el.rows.map((r) => letters(r.l).length));
-  const left = el.kind === "hbar" ? Math.min(LABEL_LIMIT, across(longest * fs + 20)) : 0;
-  const right = el.kind === "hbar" ? across(fs * 5) : 0;
-  const top = el.kind === "hbar" ? 0 : down(fs * 1.8);
-  const bottom = el.kind === "hbar" ? 0 : down(fs * 1.9);
-  const part = (name: string, val: number) => tag(`c:${name}`, { val: percent(val) / 100000 });
-  return tag(
-    "c:layout",
-    {},
-    tag(
-      "c:manualLayout",
-      {},
-      tag("c:layoutTarget", { val: "inner" }),
-      tag("c:xMode", { val: "edge" }),
-      tag("c:yMode", { val: "edge" }),
-      part("x", left),
-      part("y", top),
-      part("w", 1 - left - right),
-      part("h", 1 - top - bottom),
-    ),
-  );
+  const area = plotArea(el);
+  if (area.w < MIN_PLOT || area.h < MIN_PLOT) return tag("c:layout");
+  const parts = Object.entries(area).map(([name, v]) => tag(`c:${name}`, { val: v.toFixed(5) }));
+  const mode = [tag("c:layoutTarget", { val: "inner" }), tag("c:xMode", { val: "edge" }), tag("c:yMode", { val: "edge" })];
+  return tag("c:layout", {}, tag("c:manualLayout", {}, ...mode, ...parts));
 }

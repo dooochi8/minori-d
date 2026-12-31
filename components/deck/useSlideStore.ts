@@ -43,5 +43,7 @@ export function useSlideStore(deckId: string, options: { notes?: boolean; endpoi
     [endpoint, withNotes],
   );
 
-  return { store, failed, ensure };
+  const forgetFailures = useCallback(() => setFailed(new Set()), []);
+
+  return { store, failed, ensure, forgetFailures };
 }
