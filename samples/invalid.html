@@ -1,0 +1,149 @@
+<section class="dd-page" data-title="断る例 1：script タグ">
+  <h2>断る例 1：script タグ</h2>
+  <script>alert(1)</script>
+</section>
+
+<section class="dd-page" data-title="断る例 2：on〜 属性">
+  <h2>断る例 2：on〜 属性</h2>
+  <p onclick="alert(1)">クリック</p>
+</section>
+
+<section class="dd-page" data-title="断る例 3：iframe">
+  <h2>断る例 3：iframe</h2>
+  <iframe src="about:blank"></iframe>
+</section>
+
+<section class="dd-page" data-title="断る例 4：object">
+  <h2>断る例 4：object</h2>
+  <object data="x.swf"></object>
+</section>
+
+<section class="dd-page" data-title="断る例 5：embed">
+  <h2>断る例 5：embed</h2>
+  <embed src="x.swf">
+</section>
+
+<section class="dd-page" data-title="断る例 6：form">
+  <h2>断る例 6：form</h2>
+  <form><p>フォーム</p></form>
+</section>
+
+<section class="dd-page" data-title="断る例 7：input">
+  <h2>断る例 7：input</h2>
+  <p><input value="x"></p>
+</section>
+
+<section class="dd-page" data-title="断る例 8：button">
+  <h2>断る例 8：button</h2>
+  <button>押す</button>
+</section>
+
+<section class="dd-page" data-title="断る例 9：a（リンク）">
+  <h2>断る例 9：a（リンク）</h2>
+  <p><a href="https://example.com/">外へ</a></p>
+</section>
+
+<section class="dd-page" data-title="断る例 10：SVG">
+  <h2>断る例 10：SVG</h2>
+  <svg width="10" height="10"><rect width="10" height="10"></rect></svg>
+</section>
+
+<section class="dd-page" data-title="断る例 11：link">
+  <h2>断る例 11：link</h2>
+  <link rel="stylesheet" href="https://example.com/x.css">
+</section>
+
+<section class="dd-page" data-title="断る例 12：meta">
+  <h2>断る例 12：meta</h2>
+  <meta http-equiv="refresh" content="0;url=https://example.com/">
+</section>
+
+<section class="dd-page" data-title="断る例 13：base">
+  <h2>断る例 13：base</h2>
+  <base href="https://example.com/">
+</section>
+
+<section class="dd-page" data-title="断る例 14：style タグ">
+  <h2>断る例 14：style タグ</h2>
+  <style>h1{color:red}</style>
+</section>
+
+<section class="dd-page" data-title="断る例 15：style 属性">
+  <h2>断る例 15：style 属性</h2>
+  <p style="color:red">赤</p>
+</section>
+
+<section class="dd-page" data-title="断る例 16：id 属性">
+  <h2>断る例 16：id 属性</h2>
+  <p id="x">id つき</p>
+</section>
+
+<section class="dd-page" data-title="断る例 17：href 属性（a 以外）">
+  <h2>断る例 17：href 属性（a 以外）</h2>
+  <p href="https://example.com/">href つき</p>
+</section>
+
+<section class="dd-page" data-title="断る例 18：許可にないタグ（video）">
+  <h2>断る例 18：許可にないタグ（video）</h2>
+  <video src="data:video/mp4;base64,AAAA"></video>
+</section>
+
+<section class="dd-page" data-title="断る例 19：許可にないクラス">
+  <h2>断る例 19：許可にないクラス</h2>
+  <p class="evil">クラス</p>
+</section>
+
+<section class="dd-page" data-title="断る例 20：dd-page をほかの要素に">
+  <h2>断る例 20：dd-page をほかの要素に</h2>
+  <div class="dd-page">枠のふり</div>
+</section>
+
+<section class="dd-page" data-title="断る例 21：data-title をほかの要素に">
+  <h2>断る例 21：data-title をほかの要素に</h2>
+  <p data-title="x">属性</p>
+</section>
+
+<section class="dd-page" data-title="断る例 22：section.dd-page の入れ子">
+  <h2>断る例 22：section.dd-page の入れ子</h2>
+  <section class="dd-page"><p>中のページ</p></section>
+</section>
+
+<section class="dd-page" data-title="断る例 23：台本が 2 つ">
+  <h2>断る例 23：台本が 2 つ</h2>
+  <aside class="dd-notes">1 つめ</aside><aside class="dd-notes">2 つめ</aside>
+</section>
+
+<section class="dd-page" data-title="断る例 24：台本の中に文字と br 以外">
+  <h2>断る例 24：台本の中に文字と br 以外</h2>
+  <aside class="dd-notes"><strong>太字</strong></aside>
+</section>
+
+<section class="dd-page" data-title="断る例 25：img の https URL">
+  <h2>断る例 25：img の https URL</h2>
+  <img src="https://example.com/x.png" alt="">
+</section>
+
+<section class="dd-page" data-title="断る例 26：img の // URL">
+  <h2>断る例 26：img の // URL</h2>
+  <img src="//example.com/x.png" alt="">
+</section>
+
+<section class="dd-page" data-title="断る例 27：img の ./ URL">
+  <h2>断る例 27：img の ./ URL</h2>
+  <img src="./x.png" alt="">
+</section>
+
+<section class="dd-page" data-title="断る例 28：img の ../ URL">
+  <h2>断る例 28：img の ../ URL</h2>
+  <img src="../x.png" alt="">
+</section>
+
+<section class="dd-page" data-title="断る例 29：img の GIF">
+  <h2>断る例 29：img の GIF</h2>
+  <img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="">
+</section>
+
+<section class="dd-page" data-title="断る例 30：形式が偽物の PNG">
+  <h2>断る例 30：形式が偽物の PNG</h2>
+  <img src="data:image/png;base64,dGhpcyBpcyBub3QgYSBwbmcgZmlsZQ==" alt="">
+</section>

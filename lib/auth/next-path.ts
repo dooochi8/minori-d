@@ -1,0 +1,21 @@
+/**
+ * ログインのあとの戻り先（/login?next=…）を検査する。
+ * URL として解き、同じオリジンで、許したパス（/ と /deck/…）のときだけ戻す。それ以外は /。
+ */
+const ORIGIN = "http://minori.invalid";
+
+export function safeNextPath(next: string | null | undefined): string {
+  if (!next) return "/";
+  let url: URL;
+  try {
+    url = new URL(next, ORIGIN);
+  } catch {
+    return "/";
+  }
+  if (url.origin !== ORIGIN) return "/";
+  // バックスラッシュや制御文字を含むものは、ブラウザの解き方の違いを避けるため断る
+  if (/[\\\u0000-\u001f]/.test(next)) return "/";
+  const path = url.pathname;
+  const allowed = path === "/" || /^\/deck\/[A-Za-z0-9_-]+$/.test(path);
+  return allowed ? path + url.search : "/";
+}
