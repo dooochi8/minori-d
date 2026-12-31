@@ -11,6 +11,27 @@ export function pageFromHash(hash: string, total: number): number {
   return n >= 1 && n <= total ? n : 1;
 }
 
+/** いまのページ。URL の #番号 とそろえる。返す関数は、範囲に収めて移り、移った先の番号を返す */
+export function usePage(total: number): [number, (n: number) => number] {
+  const [page, setPage] = useState(1);
+  useEffect(() => {
+    const sync = () => setPage(pageFromHash(window.location.hash, total));
+    sync();
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
+  }, [total]);
+  const show = useCallback(
+    (n: number) => {
+      const next = Math.min(Math.max(n, 1), total);
+      setPage(next);
+      if (window.location.hash !== `#${next}`) history.replaceState(null, "", `#${next}`);
+      return next;
+    },
+    [total],
+  );
+  return [page, show];
+}
+
 /**
  * 要素に収まる 1280×720 の倍率（縦横同じ比率）。
  * 返す ref を要素に付ける。要素が付け替わっても（画面の切り替えなど）測り直す。
@@ -142,15 +163,6 @@ export function isPlainKey(e: KeyboardEvent): boolean {
 }
 
 const noopSubscribe = () => () => {};
-
-/** URL の検索の部分（?deck=…&session=…）。サーバーでは空 */
-export function useLocationSearch(): string {
-  return useSyncExternalStore(
-    noopSubscribe,
-    () => window.location.search,
-    () => "",
-  );
-}
 
 /** sessionStorage の値。サーバーでは null */
 export function useSessionStorageValue(key: string): string | null {

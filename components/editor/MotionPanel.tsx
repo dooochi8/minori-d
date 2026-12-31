@@ -1,8 +1,8 @@
 "use client";
 
 import { autoAnimate, changeSpeed, clearAnimations, clipsOf, moveClip, type AutoStyle } from "@/lib/canvas/auto";
-import { MOTION_GROUPS, MOTION_KEYS, MOTIONS, motionFits, type MotionGroup, type MotionKey } from "@/lib/canvas/motion";
-import type { Anim, El, SlideDoc } from "@/lib/canvas/schema";
+import { defaultLength, MOTION_GROUPS, MOTION_KEYS, MOTIONS, motionFits, type MotionGroup, type MotionKey } from "@/lib/canvas/motion";
+import type { Anim, SlideDoc } from "@/lib/canvas/schema";
 import { NumberField } from "./fields";
 import { editEls } from "./useEditor";
 import styles from "./editor.module.css";
@@ -16,13 +16,6 @@ type Props = {
   onPlay: () => void;
 };
 
-const LENGTH: Partial<Record<MotionKey, number>> = { count: 1.4, slot: 1.6, draw: 1.4, mark: 0.8, spot: 2, hold: 2, move: 1.2, ripple: 0.8, chars: 0.8, bounce: 1 };
-
-function lengthFor(kind: MotionKey, el: El): number {
-  if (kind === "type" && "s" in el) return Math.min(Math.max(el.s.length * 0.06, 0.5), 6);
-  return LENGTH[kind] ?? 0.7;
-}
-
 /** 選んだ部品に動きを付ける。いまの時刻があればそのまま、なければ最後の動きの少しあとに足す */
 function applyKind(doc: SlideDoc, ids: string[], kind: MotionKey): SlideDoc {
   const others = doc.els.flatMap((e) => (e.an && !ids.includes(e.id) ? [e.an.d] : []));
@@ -32,7 +25,7 @@ function applyKind(doc: SlideDoc, ids: string[], kind: MotionKey): SlideDoc {
     if (!motionFits(kind, e)) return e;
     // スポットライトは、順番に当てる
     const d = kind === "spot" ? Math.min(at + 2 * order++, 30) : (e.an?.d ?? at);
-    return { ...e, an: { k: kind, d, t: lengthFor(kind, e) } };
+    return { ...e, an: { k: kind, d, t: defaultLength(kind, e) } };
   })(doc);
 }
 

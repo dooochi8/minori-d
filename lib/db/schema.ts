@@ -22,6 +22,8 @@ export const deck = sqliteTable(
     kind: text("kind", { enum: ["html", "canvas"] }).notNull().default("html"),
     /** 画面で作った資料の版。保存のたびに 1 増え、古い版からの上書きを止める */
     rev: integer("rev").notNull().default(0),
+    /** 最後の保存の id。返事が届かなかった画面が、自分の保存だったかを確かめる */
+    saveId: text("save_id"),
     /** 画面で作った資料の型（JSON の写し）。元の型を直したり消したりしても、資料は変わらない */
     theme: text("theme"),
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),

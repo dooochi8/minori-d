@@ -1,20 +1,22 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect } from "react";
 import { SlideFrame } from "./SlideFrame";
+import { SlideLoadError } from "./SlideLoadError";
 import { useSlideStore } from "./useSlideStore";
 import {
   isPlainKey,
-  pageFromHash,
   useAnimationsSetting,
   useFitScale,
-  useLocationSearch,
+  usePage,
   usePresentChannel,
 } from "./hooks";
 import styles from "./deck.module.css";
 
 type Props = {
   deckId: string;
+  /** 発表 ID。手元の画面が URL に入れて渡す */
+  sessionId: string | null;
   outline: { index: number; title: string }[];
 };
 
@@ -22,37 +24,17 @@ type Props = {
  * 投影用の画面。スライドだけを出し、台本や操作の部品は出さない。
  * 手元（発表者ツール）と同じ資料・同じ発表 ID のウィンドウとだけページをそろえる。
  */
-export function Projector({ deckId, outline }: Props) {
+export function Projector({ deckId, sessionId, outline }: Props) {
   const total = outline.length;
   // 投影用の画面には台本を取ってこない
-  const { store, ensure } = useSlideStore(deckId, { notes: false });
-  const [page, setPage] = useState(1);
-  const search = useLocationSearch();
-  const params = new URLSearchParams(search);
-  const sessionId = params.get("deck") === deckId ? params.get("session") : null;
+  const { store, failed, ensure } = useSlideStore(deckId, { notes: false });
+  const [page, show] = usePage(total);
   const [animate] = useAnimationsSetting();
   const [stageRef, scale] = useFitScale();
-
-  const show = useCallback(
-    (n: number) => {
-      const next = Math.min(Math.max(n, 1), total);
-      setPage(next);
-      if (window.location.hash !== `#${next}`)
-        history.replaceState(null, "", `${window.location.search}#${next}`);
-      return next;
-    },
-    [total],
-  );
 
   const post = usePresentChannel(deckId, sessionId, (msg) => {
     if (msg.type === "page") show(msg.page);
   });
-
-  // 開いた直後：URL の #番号 を読む（そのあと手元に聞いて合わせる）
-  useEffect(() => {
-    const sync = () => setPage(pageFromHash(window.location.hash, total));
-    sync();
-  }, [total]);
 
   // チャンネルにつながったら、手元にいまのページを聞く（開き直したときも合わせる）
   useEffect(() => {
@@ -95,6 +77,7 @@ export function Projector({ deckId, outline }: Props) {
             animate={animate}
           />
         )}
+        {failed.has(page) && <SlideLoadError onRetry={() => ensure(page)} />}
       </div>
     </div>
   );

@@ -1,0 +1,1 @@
+ALTER TABLE `deck` ADD `save_id` text;

@@ -1,4 +1,4 @@
-import { CANVAS_CSS } from "@/lib/canvas/css";
+import { CANVAS_CSS, CANVAS_OPEN } from "@/lib/canvas/css";
 import { DECK_CSS } from "./deck-css";
 
 /**
@@ -17,7 +17,7 @@ export function buildSlideSrcDoc(sectionHtml: string, options: { animate?: boole
     "<!DOCTYPE html><html lang=\"ja\"><head>" +
     `<meta http-equiv="Content-Security-Policy" content="${SLIDE_CSP}">` +
     "<meta charset=\"utf-8\">" +
-    `<style>${sectionHtml.startsWith('<section class="cv"') ? FRAME_CSS + CANVAS_CSS : DECK_CSS}</style>` +
+    `<style>${sectionHtml.startsWith(CANVAS_OPEN) ? FRAME_CSS + CANVAS_CSS : DECK_CSS}</style>` +
     "</head>" +
     (options.animate ? "<body class=\"dd-animate\">" : "<body>") +
     sectionHtml +

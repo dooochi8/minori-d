@@ -1,9 +1,11 @@
 import { describe, expect, test } from "vitest";
 import { autoAnimate, changeSpeed, clearAnimations, clipsOf, moveClip } from "@/lib/canvas/auto";
 import { buildSlide, LAYOUT_KEYS, refit, shape, text } from "@/lib/canvas/layouts";
-import { MOTION_KEYS, motionFits } from "@/lib/canvas/motion";
+import { MOTION_CSS, MOTION_KEYS, motionEnd, motionFits } from "@/lib/canvas/motion";
+import { inFrame, slideHeading } from "@/lib/canvas/frame";
+import { CANVAS_OPEN } from "@/lib/canvas/css";
 import { renderSlide } from "@/lib/canvas/render";
-import { elementSchema, MAX_ELEMENTS, slideSchema, slideTitle, themeSchema, type SlideDoc } from "@/lib/canvas/schema";
+import { elementSchema, MAX_ELEMENTS, slideSchema, MAX_TEXT, themeSchema, withinLimits, type SlideDoc } from "@/lib/canvas/schema";
 import { BUILTIN_THEMES, DEFAULT_THEME } from "@/lib/canvas/themes";
 
 const box = { x: 100, y: 100, w: 300, h: 80 };
@@ -14,7 +16,7 @@ describe("ひな形と型", () => {
     themeSchema.parse(theme);
     for (const key of LAYOUT_KEYS) {
       const slide = slideSchema.parse(JSON.parse(JSON.stringify(buildSlide(key, theme))));
-      expect(renderSlide(slide, theme, 1)).toContain('class="cv');
+      expect(renderSlide(slide, theme, 1)).toMatch(new RegExp(`^${CANVAS_OPEN}`));
       for (const e of slide.els) {
         expect(e.x >= 0 && e.y >= 0 && e.x + e.w <= 1281 && e.y + e.h <= 721, `${key} の ${e.id} がはみ出している`).toBe(true);
       }
@@ -46,6 +48,30 @@ describe("描く", () => {
       expect(html).not.toMatch(/<(img|script|b|\/style)[\s>]/);
     }
   });
+  test("枠の外によけた部品は、発表・共有の HTML にも目次にも出ない。編集画面には出る", () => {
+    const aside = doc([
+      text("下書きのメモ", { x: 1300, y: 100, w: 300, h: 80 }, { fs: 90 }),
+      text("見える文字", box),
+      { ...text("外から入る", { x: -400, y: 100, w: 300, h: 80 }), an: { k: "move", d: 0, t: 1 } },
+      text("はみ出して見える", { x: 100, y: -60, w: 40, h: 50 }),
+      { ...text("回すと入る", { x: 1290, y: 100, w: 300, h: 20 }), rot: 90 },
+    ]);
+    const html = renderSlide(aside, DEFAULT_THEME);
+    expect(html).not.toContain("下書きのメモ");
+    for (const s of ["見える文字", "外から入る", "はみ出して見える"]) expect(html).toContain(s);
+    expect(renderSlide(aside, DEFAULT_THEME, 1, { editing: true })).toContain("下書きのメモ");
+    expect(slideHeading(aside)).not.toBe("下書きのメモ");
+  });
+  test.each([
+    ["すぐ下の、上そろえの文字", text("下書き", { x: 100, y: 740, w: 400, h: 72 }), false],
+    ["すぐ下の、箱より長い文字", text("あ".repeat(60), { x: 100, y: 735, w: 200, h: 10 }), false],
+    ["すぐ上の、下そろえの長い文字", text("あ".repeat(60), { x: 100, y: -60, w: 200, h: 50 }, { va: "bottom" }), false],
+    ["上からあふれて入る表", { id: "t", t: "table" as const, x: 100, y: -120, w: 600, h: 100, fs: 20, c: "ink" as const, rows: Array.from({ length: 12 }, () => ["あ"]) }, true],
+    ["回して、あふれた分が入る文字", { ...text("あ".repeat(80), { x: 1700, y: 100, w: 100, h: 50 }), rot: 90 }, true],
+  ])("枠の中か：%s", (_, el, want) => expect(inFrame(el)).toBe(want));
+  test("動きを切ったとき（dd-animate がないとき）、「出て消える」の部品は隠れない", () => {
+    expect(MOTION_CSS).not.toMatch(/(^|[},\n])\.m-hold[^{]*\{[^}]*opacity:0/);
+  });
   test("** で囲んだ所だけ強調になる", () => {
     expect(renderSlide(doc([text("ここが**大事**です", box)]), DEFAULT_THEME)).toContain("ここが<em>大事</em>です");
   });
@@ -68,10 +94,17 @@ describe("保存する形の検査", () => {
     expect(slideSchema.safeParse(doc(Array.from({ length: MAX_ELEMENTS + 1 }, (_, i) => ({ ...el, id: `e${i}` })))).success).toBe(false);
     expect(themeSchema.safeParse({ ...DEFAULT_THEME, fonts: { heading: "a';}body{", body: "Meiryo" } }).success).toBe(false);
   });
-  test("目次の名前は、見出し → いちばん大きい文字 → ページ番号", () => {
-    expect(slideTitle(doc([text("大", { ...box }, { fs: 90 }), text("**見出し**\n2 行目", box, { role: "title" })]), 1)).toBe("見出し 2 行目");
-    expect(slideTitle(doc([text("小", box, { fs: 10 }), text("大", box, { fs: 90 })]), 1)).toBe("大");
-    expect(slideTitle(doc([]), 4)).toBe("ページ 4");
+  test("場所・大きさ・文字の長さは、保存できる範囲に収める。収まっているスライドは変えない", () => {
+    const far = doc([{ ...el, x: 9000, y: -9000, h: 99999, s: "あ".repeat(MAX_TEXT + 1) }]);
+    expect(slideSchema.safeParse(far).success).toBe(false);
+    expect(slideSchema.safeParse(withinLimits(far)).success).toBe(true);
+    const fine = doc([el]);
+    expect(withinLimits(fine)).toBe(fine);
+  });
+  test("目次の名前は、見出し → いちばん大きい文字。なければ空", () => {
+    expect(slideHeading(doc([text("大", { ...box }, { fs: 90 }), text("**見出し**\n2 行目", box, { role: "title" })]))).toBe("見出し 2 行目");
+    expect(slideHeading(doc([text("小", box, { fs: 10 }), text("大", box, { fs: 90 })]))).toBe("大");
+    expect(slideHeading(doc([]))).toBe("");
   });
 });
 
@@ -90,6 +123,18 @@ describe("おまかせの動き", () => {
       slideSchema.parse(d);
       for (const e of d.els) if (e.an) expect(motionFits(e.an.k, e)).toBe(true);
     }
+  });
+  test("部品がとても多くても、保存できる範囲に収まり、順番がつぶれない", () => {
+    const rows = Array.from({ length: MAX_ELEMENTS }, (_, i) => text(`${i}`, { x: 0, y: i * 20, w: 100, h: 10 }));
+    const d = slideSchema.parse(autoAnimate(doc(rows)));
+    const delays = d.els.flatMap((e) => (e.an ? [e.an.d] : []));
+    expect(new Set(delays).size).toBe(MAX_ELEMENTS);
+    expect(delays).toEqual([...delays].sort((a, b) => a - b));
+  });
+  test("繰り返す動きは、繰り返し終わるまでを長さとする", () => {
+    expect(motionEnd({ k: "fade", d: 1, t: 0.7 })).toBeCloseTo(1.7);
+    expect(motionEnd({ k: "float", d: 1, t: 0.7 })).toBeCloseTo(1.7 + 2.6 * 3);
+    expect(motionEnd({ k: "ken", d: 1, t: 0.7 })).toBeCloseTo(7);
   });
   test("順番を入れ替えられ、全部外せる", () => {
     const d = autoAnimate(clearAnimations(cards));

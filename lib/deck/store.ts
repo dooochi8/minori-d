@@ -1,10 +1,10 @@
 import "server-only";
-import { and, asc, desc, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { deck, shareLink, slide } from "@/lib/db/schema";
-import { listCanvasOutline, renderCanvasSlide } from "@/lib/canvas/read";
+import { readOutline, readSlide, type DeckKind } from "./content";
 import { SAMPLE_DECK_ID, loadSampleDeck } from "./sample";
-import type { ValidSlide } from "./validate";
+import type { Slide } from "./types";
 
 /**
  * 資料の読み書き。どの関数も持ち主 ID（ログインしたユーザーの id）を受け取り、
@@ -14,23 +14,23 @@ import type { ValidSlide } from "./validate";
 export type DeckSummary = {
   id: string;
   title: string;
-  kind: "html" | "canvas";
+  kind: DeckKind;
   slideCount: number;
   updatedAt: Date;
   archivedAt: Date | null;
 };
 export type DeckOutline = DeckSummary & { slides: { index: number; title: string }[] };
-export type SlideContent = { index: number; title: string; html: string; notes: string | null };
 
 export function newDeckId(now = new Date()): string {
-  const ymd = now.toISOString().slice(0, 10).replace(/-/g, "");
+  const japan = new Date(now.getTime() + 9 * 60 * 60 * 1000);
+  const ymd = japan.toISOString().slice(0, 10).replace(/-/g, "");
   const alphabet = "abcdefghijkmnpqrstuvwxyz23456789";
   const bytes = crypto.getRandomValues(new Uint8Array(4));
   return `${ymd}-${[...bytes].map((b) => alphabet[b % alphabet.length]).join("")}`;
 }
 
 /** 検証済みのスライドで資料を作る。資料とスライドは 1 つのトランザクション（batch）で保存する */
-export async function createDeck(ownerId: string, title: string, slides: ValidSlide[]): Promise<string> {
+export async function createDeck(ownerId: string, title: string, slides: Slide[]): Promise<string> {
   for (let attempt = 0; attempt < 5; attempt++) {
     const id = newDeckId();
     const now = new Date();
@@ -99,14 +99,6 @@ export async function getDeckOutline(ownerId: string, id: string): Promise<DeckO
     .where(and(eq(deck.id, id), eq(deck.ownerId, ownerId)))
     .limit(1);
   if (!d) return null;
-  const rows =
-    d.kind === "canvas"
-      ? await listCanvasOutline(id)
-      : await db
-          .select({ index: slide.position, title: slide.title })
-          .from(slide)
-          .where(eq(slide.deckId, id))
-          .orderBy(asc(slide.position));
   return {
     id: d.id,
     title: d.title,
@@ -114,12 +106,12 @@ export async function getDeckOutline(ownerId: string, id: string): Promise<DeckO
     slideCount: d.slideCount,
     updatedAt: d.updatedAt,
     archivedAt: d.archivedAt,
-    slides: rows,
+    slides: await readOutline(id, d.kind),
   };
 }
 
 /** 1 枚だけ返す（全ページの本文を一度に返さない） */
-export async function getSlide(ownerId: string, id: string, index: number): Promise<SlideContent | null> {
+export async function getSlide(ownerId: string, id: string, index: number): Promise<Slide | null> {
   if (id === SAMPLE_DECK_ID) {
     const s = (await loadSampleDeck()).slides[index - 1];
     return s ? { index: s.index, title: s.title, html: s.html, notes: s.notes } : null;
@@ -129,15 +121,7 @@ export async function getSlide(ownerId: string, id: string, index: number): Prom
     .from(deck)
     .where(and(eq(deck.id, id), eq(deck.ownerId, ownerId)))
     .limit(1);
-  if (!d) return null;
-  if (d.kind === "canvas") return renderCanvasSlide(id, index);
-  const [row] = await db
-    .select({ index: slide.position, title: slide.title, html: slide.html, notes: slide.notes })
-    .from(slide)
-    .innerJoin(deck, eq(deck.id, slide.deckId))
-    .where(and(eq(slide.deckId, id), eq(slide.position, index), eq(deck.ownerId, ownerId)))
-    .limit(1);
-  return row ?? null;
+  return d ? readSlide(id, d.kind, index) : null;
 }
 
 /**

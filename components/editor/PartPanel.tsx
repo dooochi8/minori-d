@@ -1,8 +1,8 @@
 "use client";
 
 import { ICON_NAMES, type IconName } from "@/lib/canvas/icons";
-import { MASTER_KEYS, newId, type El, type ElOf, type MasterKey, type SlideDoc, type Theme } from "@/lib/canvas/schema";
-import { Choice, ColorField, NumberField, Toggle } from "./fields";
+import { MASTER_KEYS, MAX_TEXT, newId, type El, type ElOf, type MasterKey, type SlideDoc, type Theme } from "@/lib/canvas/schema";
+import { Choice, ColorField, NumberField, NumberInput, Toggle } from "./fields";
 import { editEls } from "./useEditor";
 import styles from "./editor.module.css";
 
@@ -109,7 +109,7 @@ export function PartPanel({ doc, theme, selected, onSlide }: Props) {
           {one && (one.t === "text" || one.t === "shape") && (
             <label>
               <span className="sr-only">文字</span>
-              <textarea className="field" rows={3} value={one.s} onChange={(e) => patchText({ s: e.target.value }, "s")} />
+              <textarea className="field" rows={3} maxLength={MAX_TEXT} value={one.s} onChange={(e) => patchText({ s: e.target.value }, "s")} />
               <span className={styles.tip}>**語** と書いた所は色が付きます。</span>
             </label>
           )}
@@ -228,7 +228,7 @@ function ChartFields({ el, onChange }: { el: ElOf<"chart">; onChange: (c: Partia
         {el.rows.map((r, i) => (
           <div key={i}>
             <input value={r.l} maxLength={60} aria-label={`${i + 1} 番目の名前`} onChange={(e) => set(i, { l: e.target.value }, "l")} />
-            <input type="number" min={0} step="any" defaultValue={r.v} aria-label={`${i + 1} 番目の値`} onChange={(e) => { const v = e.target.valueAsNumber; if (Number.isFinite(v) && v >= 0) set(i, { v: Math.min(v, 1e12) }, "v"); }} />
+            <NumberInput label={`${i + 1} 番目の値`} value={r.v} min={0} max={1e12} step="any" onChange={(v) => set(i, { v }, "v")} />
             <button type="button" className="btn quiet small" aria-label={`${i + 1} 番目を消す`} disabled={el.rows.length <= 1} onClick={() => onChange({ rows: el.rows.filter((_, j) => j !== i) })}>×</button>
           </div>
         ))}

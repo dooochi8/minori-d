@@ -1,6 +1,7 @@
+import "server-only";
 import { createHash } from "node:crypto";
 import { and, eq, gt, isNull } from "drizzle-orm";
-import { db } from "@/lib/db/connection";
+import { db } from "@/lib/db";
 import { deck, shareLink } from "@/lib/db/schema";
 
 export const hashToken = (token: string) => createHash("sha256").update(token, "utf8").digest("hex");

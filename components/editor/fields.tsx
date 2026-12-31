@@ -12,24 +12,35 @@ const TOKEN_NAMES: Record<(typeof COLOR_TOKENS)[number], string> = {
 type NumberProps = { label: string; value: number; onChange: (n: number) => void; min?: number; max?: number; step?: number };
 
 /** 打っている途中の空や「-」は受け止めて、数になったときだけ渡す */
-export function NumberField({ label, value, onChange, min = -3000, max = 4000, step = 1 }: NumberProps) {
+export function NumberInput({ value, onChange, min, max, step, label }: {
+  value: number; onChange: (n: number) => void; min: number; max: number; step: number | "any";
+  /** 見える名前が別にあるときは書かない */
+  label?: string;
+}) {
   const [draft, setDraft] = useState<string | null>(null);
+  return (
+    <input
+      type="number"
+      aria-label={label}
+      value={draft ?? String(value)}
+      min={min}
+      max={max}
+      step={step}
+      onChange={(e) => {
+        setDraft(e.target.value);
+        const n = e.target.valueAsNumber;
+        if (Number.isFinite(n)) onChange(Math.min(Math.max(n, min), max));
+      }}
+      onBlur={() => setDraft(null)}
+    />
+  );
+}
+
+export function NumberField({ label, value, onChange, min = -3000, max = 4000, step = 1 }: NumberProps) {
   return (
     <label className={styles.num}>
       <span>{label}</span>
-      <input
-        type="number"
-        value={draft ?? String(Math.round(value * 100) / 100)}
-        min={min}
-        max={max}
-        step={step}
-        onChange={(e) => {
-          setDraft(e.target.value);
-          const n = e.target.valueAsNumber;
-          if (Number.isFinite(n)) onChange(Math.min(Math.max(n, min), max));
-        }}
-        onBlur={() => setDraft(null)}
-      />
+      <NumberInput value={Math.round(value * 100) / 100} onChange={onChange} min={min} max={max} step={step} />
     </label>
   );
 }

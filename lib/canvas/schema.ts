@@ -26,14 +26,19 @@ const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 const color = z.union([z.enum(COLOR_TOKENS), hex]);
 const imageSrc = z.string().regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/);
 const id = z.string().regex(/^[A-Za-z0-9_-]{1,40}$/);
-const coord = z.number().min(-3000).max(4000);
-const size = z.number().min(0).max(4000);
+const COORD = { min: -3000, max: 4000 };
+const MAX_SIZE = 4000;
+export const MAX_TEXT = 5000;
+/** 動き出すまでの待ち時間の上限（秒） */
+export const MAX_DELAY = 30;
+const coord = z.number().min(COORD.min).max(COORD.max);
+const size = z.number().min(0).max(MAX_SIZE);
 const flag = z.literal(true).optional();
 
 export const animSchema = z.object({
   k: z.enum(MOTION_KEYS),
   /** スライドを開いてから動き出すまでの秒数 */
-  d: z.number().min(0).max(30),
+  d: z.number().min(0).max(MAX_DELAY),
   /** 長さの秒数 */
   t: z.number().min(0.1).max(15),
   /** move の出発点（いまの位置からのずれ） */
@@ -56,7 +61,7 @@ const base = {
   role: z.enum(["title", "subtitle"]).optional(),
 };
 const typo = {
-  s: z.string().max(5000),
+  s: z.string().max(MAX_TEXT),
   fs: z.number().min(6).max(400),
   c: color,
   b: flag,
@@ -170,12 +175,25 @@ export type Slot = z.infer<typeof slotSchema>;
 export type Master = z.infer<typeof masterSchema>;
 export type Theme = z.infer<typeof themeSchema>;
 
-/** 目次に出す名前。見出しの部品 → いちばん大きい文字 → 「ページ N」 */
-export function slideTitle(doc: SlideDoc, index: number): string {
-  const plain = (s: string) => s.replace(/\*\*/g, "").replace(/\s+/g, " ").trim().slice(0, 120);
-  const texts = doc.els.filter((e): e is ElOf<"text"> => e.t === "text" && plain(e.s) !== "");
-  const title = texts.find((e) => e.role === "title") ?? [...texts].sort((a, b) => b.fs - a.fs)[0];
-  return title ? plain(title.s) : `ページ ${index}`;
+const clamp = (n: number, min: number, max: number) => Math.min(Math.max(n, min), max);
+
+/** 場所・大きさ・文字の長さを、保存できる範囲に収める。収まっている部品は、同じものをそのまま返す */
+export function withinLimits(doc: SlideDoc): SlideDoc {
+  let changed = false;
+  const els = doc.els.map((e) => {
+    const next = {
+      ...e,
+      x: clamp(e.x, COORD.min, COORD.max),
+      y: clamp(e.y, COORD.min, COORD.max),
+      w: clamp(e.w, 0, MAX_SIZE),
+      h: clamp(e.h, 0, MAX_SIZE),
+    };
+    if ("s" in next) next.s = next.s.slice(0, MAX_TEXT);
+    if (next.x === e.x && next.y === e.y && next.w === e.w && next.h === e.h && (!("s" in e) || !("s" in next) || next.s === e.s)) return e;
+    changed = true;
+    return next;
+  });
+  return changed ? { ...doc, els } : doc;
 }
 
 export function newId(prefix = "e"): string {

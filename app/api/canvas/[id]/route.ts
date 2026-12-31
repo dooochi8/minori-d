@@ -3,23 +3,24 @@ import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth/session";
 import { bytesOf, fail, NO_STORE, readJson } from "@/lib/canvas/http";
 import { MAX_CANVAS_SLIDES, MAX_SLIDE_BYTES, MAX_THEME_BYTES, slideSchema, themeSchema } from "@/lib/canvas/schema";
-import { getCanvasDeck, saveCanvasDeck } from "@/lib/canvas/store";
+import { getCanvasHead, saveCanvasDeck } from "@/lib/canvas/store";
 import { MAX_TITLE_LENGTH } from "@/lib/deck/limits";
 
 const patchSchema = z.object({
   rev: z.number().int().min(0),
+  saveId: z.string().max(40).optional(),
   title: z.string().trim().min(1).max(MAX_TITLE_LENGTH).optional(),
   theme: themeSchema.optional(),
   slides: z.array(slideSchema).max(MAX_CANVAS_SLIDES),
   order: z.array(z.string().max(40)).min(1).max(MAX_CANVAS_SLIDES).optional(),
 });
 
-/** 編集のために、資料の全部を返す。持ち主だけ */
+/** 編集のために、資料の名前・型・版を返す。スライドは slides から読む。持ち主だけ */
 export async function GET(_request: NextRequest, ctx: RouteContext<"/api/canvas/[id]">) {
   const user = await getCurrentUser();
   if (!user) return fail(401, "ログインしてください");
   const { id } = await ctx.params;
-  const deck = await getCanvasDeck(user.id, id);
+  const deck = await getCanvasHead(user.id, id);
   if (!deck) return fail(404, "見つかりません");
   return NextResponse.json(deck, { headers: NO_STORE });
 }

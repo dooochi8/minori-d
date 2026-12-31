@@ -1,40 +1,18 @@
 // Step 4 の確かめ方（要件定義 4-2）を試す。取り込み・保存・一覧・アーカイブ・ページ単位の読み出し。
 // 使い方: pnpm build && pnpm start のあと、
 //   BASE_URL=http://localhost:3000/ node --env-file=.env.local scripts/check-step4.mjs
-import { readFileSync } from "node:fs";
-import { createClient } from "@libsql/client";
-import { webcrypto as crypto } from "node:crypto";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { createRequire } from "node:module";
+import { allowedEmails, db, sessionFor } from "./session.mjs";
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright");
 
 const base = process.env.BASE_URL || "http://localhost:3000/";
-const secret = process.env.BETTER_AUTH_SECRET;
-const db = createClient({ url: process.env.DATABASE_URL || "file:./local.db" });
 const results = [];
 const ok = (name, cond, extra = "") => results.push(`${cond ? "PASS" : "FAIL"} ${name} ${extra}`);
 const MiB = 1024 * 1024;
-
-async function sessionFor(email) {
-  const now = Date.now();
-  const found = await db.execute({ sql: "select id from user where email = ?", args: [email] });
-  let uid = found.rows[0]?.id;
-  if (!uid) {
-    uid = crypto.randomUUID();
-    await db.execute({
-      sql: "insert into user (id, name, email, email_verified, created_at, updated_at) values (?, ?, ?, 1, ?, ?)",
-      args: [uid, "テスト", email, now, now],
-    });
-  }
-  const token = crypto.randomUUID().replace(/-/g, "");
-  await db.execute({
-    sql: "insert into session (id, expires_at, token, created_at, updated_at, user_id) values (?, ?, ?, ?, ?, ?)",
-    args: [crypto.randomUUID(), now + 86400000, token, now, now, uid],
-  });
-  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(token));
-  return { uid, cookie: encodeURIComponent(`${token}.${Buffer.from(sig).toString("base64")}`) };
-}
 
 const page = (body, attrs = "") => `<section class="dd-page"${attrs}>${body}</section>`;
 const deckOf = (n, f = (i) => `<h2>ページ ${i}</h2>`) => Array.from({ length: n }, (_, i) => page(f(i + 1))).join("\n");
@@ -46,7 +24,7 @@ const counts = async (uid) => {
 };
 
 (async () => {
-  const allowed = (process.env.ALLOWED_EMAILS || "").split(",")[0].trim();
+  const [allowed] = allowedEmails;
   const me = await sessionFor(allowed);
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
@@ -163,6 +141,45 @@ const counts = async (uid) => {
   await p.goto(base);
   ok("アーカイブから戻すと一覧に出る", (await p.locator(`[data-deck-id="${deckId}"]`).count()) === 1);
 
+  // ---- ファイルの選び直し・戻る・読み込みの失敗 ----
+  const file = join(mkdtempSync(join(tmpdir(), "minori-import-")), "deck.html");
+  const choose = async (content) => {
+    writeFileSync(file, content);
+    await p.getByTestId("import-file").setInputFiles(file);
+    await p.waitForTimeout(200);
+  };
+  const typed = () => p.getByTestId("import-html").inputValue();
+  await p.getByRole("button", { name: "HTML を取り込む" }).click();
+  await choose(page("<script>x</script>"));
+  await choose(page("<h1>直したあと</h1>"));
+  ok("直した同じファイルを選び直すと、新しい中身になる", (await typed()).includes("直したあと"));
+  await choose(page(`<p>${"a".repeat(MiB)}</p>`));
+  ok("大きすぎるファイルを選ぶと、前に選んだ中身は残らない", (await typed()) === "" && (await p.getByTestId("import-errors").innerText()).includes("1 MiB"));
+  await choose(Buffer.concat([Buffer.from('<section class="dd-page"><h1>'), Buffer.from([0x93, 0xfa, 0x96, 0x7b]), Buffer.from("</h1></section>")]));
+  ok("UTF-8 でないファイルは断る", (await typed()) === "" && (await p.getByTestId("import-errors").innerText()).includes("UTF-8"));
+  await choose(page("<h1>戻って確かめる</h1>") + page("<h2>二枚目</h2>") + page("<h2>三枚目</h2>"));
+  await p.getByRole("button", { name: "取り込む", exact: true }).click();
+  await p.waitForURL(/\/deck\/\d{8}-[a-z0-9]{4}$/);
+  const newId = new URL(p.url()).pathname.split("/").pop();
+  await p.waitForSelector("main iframe:visible");
+  await p.goBack();
+  await p.locator(`[data-deck-id="${newId}"]`).waitFor({ timeout: 5000 }).catch(() => {});
+  ok("ブラウザの「戻る」で戻った一覧に、いま取り込んだ資料が出る", (await p.locator(`[data-deck-id="${newId}"]`).count()) === 1);
+  await p.goto(base + `deck/${newId}`);
+  await p.waitForSelector("main iframe:visible");
+  await p.route("**/slides/3*", (route) => route.abort());
+  await p.keyboard.press("ArrowRight");
+  await p.keyboard.press("ArrowRight");
+  await p.getByText("このスライドを読み込めませんでした").waitFor();
+  await p.unroute("**/slides/3*");
+  await p.getByRole("button", { name: "もう一度" }).click();
+  await p.waitForSelector("main iframe:visible");
+  ok("本文の取得に失敗したら知らせ、「もう一度」で読み直せる", (await p.getByText("このスライドを読み込めませんでした").count()) === 0);
+  const quoted = (n) => '<p class="dd-num">1</p>\r\n'.repeat(n);
+  const nearLimit = page(quoted(Math.floor((MiB - 40) / Buffer.byteLength(quoted(1)))));
+  const near = await post(nearLimit);
+  ok("引用符と改行の多い 1 MiB 以下の HTML も取り込める", near.status() === 201, `${near.status()} ${Buffer.byteLength(JSON.stringify(nearLimit))} バイト`);
+
   // ---- ログインなし・ほかの人 ----
   const anon = await browser.newContext();
   const a = anon.request;
@@ -176,7 +193,7 @@ const counts = async (uid) => {
   await anon.close();
 
   // 許可リストにいても持ち主でない人（ALLOWED_EMAILS の 2 つ目があれば）
-  const second = (process.env.ALLOWED_EMAILS || "").split(",")[1]?.trim();
+  const second = allowedEmails[1];
   if (second) {
     const other = await sessionFor(second);
     const oc = await browser.newContext();

@@ -3,35 +3,33 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Brand } from "@/components/app/Shell";
 import { DocThumb, ThemeThumb } from "@/components/deck/SlideView";
+import { useTemplates } from "@/components/templates/useTemplates";
+import { slideHeading, slideName } from "@/lib/canvas/frame";
 import { ICONS, ICON_NAMES } from "@/lib/canvas/icons";
 import { shrinkImage } from "@/lib/canvas/image";
 import { buildSlide, icon, LAYOUT_KEYS, LAYOUTS, refit, shape, text, type LayoutKey } from "@/lib/canvas/layouts";
-import { elementSchema, MAX_CANVAS_SLIDES, MAX_ELEMENTS, newId, slideTitle, type El, type SlideDoc } from "@/lib/canvas/schema";
-import type { CanvasDeck, TemplateSummary } from "@/lib/canvas/store";
+import { elementSchema, MAX_CANVAS_SLIDES, MAX_ELEMENTS, newId, type El, type SlideDoc, type Theme } from "@/lib/canvas/schema";
+import type { CanvasDeck } from "@/lib/canvas/store";
+import { ApiError, loadDeck } from "./deck-api";
 import { MotionPanel } from "./MotionPanel";
 import { PartPanel } from "./PartPanel";
 import { Stage } from "./Stage";
-import { editSlide, useEditor, type SaveState } from "./useEditor";
+import type { SaveState } from "./saver";
+import { editSlide, useEditor } from "./useEditor";
 import styles from "./editor.module.css";
 
 const CLIPBOARD = "application/x-minori-elements";
 const TABS = [["part", "部品"], ["motion", "動き"], ["theme", "型"]] as const;
 
 /** 資料の全部を取ってから、編集を始める */
-export function EditorLoader({ deckId, templates }: { deckId: string; templates: TemplateSummary[] }) {
+export function EditorLoader({ deckId }: { deckId: string }) {
   const [deck, setDeck] = useState<CanvasDeck | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     const controller = new AbortController();
-    fetch(`/api/canvas/${deckId}`, { cache: "no-store", signal: controller.signal })
-      .then(async (res) => {
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error);
-        setDeck(data);
-      })
-      .catch((e) => {
-        if (!controller.signal.aborted) setError(e instanceof Error && e.message ? e.message : "資料を開けませんでした");
-      });
+    loadDeck(deckId, controller.signal).then(setDeck, (e) => {
+      if (!controller.signal.aborted) setError((e instanceof ApiError && e.message) || "資料を開けませんでした。もう一度お試しください。");
+    });
     return () => controller.abort();
   }, [deckId]);
   if (error) {
@@ -43,7 +41,7 @@ export function EditorLoader({ deckId, templates }: { deckId: string; templates:
     );
   }
   if (!deck) return <main className={styles.loading}><p>資料を開いています…</p></main>;
-  return <EditorScreen deck={deck} templates={templates} />;
+  return <EditorScreen deck={deck} />;
 }
 
 const duplicate = (els: El[], by = 24): El[] => {
@@ -54,7 +52,7 @@ const duplicate = (els: El[], by = 24): El[] => {
   });
 };
 
-function EditorScreen({ deck, templates }: { deck: CanvasDeck; templates: TemplateSummary[] }) {
+function EditorScreen({ deck }: { deck: CanvasDeck }) {
   const editor = useEditor(deck);
   const { slides, theme, title, commit, undo, redo, save, flush, saveAsCopy } = editor;
   // 見るページの #番号 から来たときは、同じページを開く（この部品は、ブラウザで読み込んでから出る）
@@ -65,6 +63,10 @@ function EditorScreen({ deck, templates }: { deck: CanvasDeck; templates: Templa
   const [selected, setSelected] = useState<string[]>([]);
   const [editing, setEditing] = useState<string | null>(null);
   const [tab, setTab] = useState<(typeof TABS)[number][0]>("part");
+  // 型は大きいので、「型」を初めて開いたときに読み、あとは持っておく
+  const [themesWanted, setThemesWanted] = useState(false);
+  const themes = useTemplates(themesWanted);
+  const [copying, setCopying] = useState(false);
   const [playing, setPlaying] = useState(0);
   const [dragging, setDragging] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -245,7 +247,7 @@ function EditorScreen({ deck, templates }: { deck: CanvasDeck; templates: Templa
     [onSlide],
   );
   const onText = useCallback(
-    (id: string, s: string) => onSlide((d) => ({ ...d, els: d.els.map((e) => (e.id === id && (e.t === "text" || e.t === "shape") ? { ...e, s: s.slice(0, 5000) } : e)) }), `text:${id}`),
+    (id: string, s: string) => onSlide((d) => ({ ...d, els: d.els.map((e) => (e.id === id && (e.t === "text" || e.t === "shape") ? { ...e, s } : e)) }), `text:${id}`),
     [onSlide],
   );
 
@@ -274,11 +276,13 @@ function EditorScreen({ deck, templates }: { deck: CanvasDeck; templates: Templa
       {save.kind === "conflict" && (
         <div className={`notice warn ${styles.bar}`} role="alert">
           <span>この資料は、ほかの画面で直されました。上書きしないように、保存を止めています。</span>
-          <button type="button" className="btn small" onClick={async () => {
+          <button type="button" className="btn small" disabled={copying} onClick={async () => {
+            setCopying(true);
             try {
               window.location.assign(`/deck/${await saveAsCopy()}/edit`);
             } catch (e) {
               setMessage(e instanceof Error ? e.message : "別の資料として残せませんでした");
+              setCopying(false);
             }
           }}>この画面の直しを別の資料に残す</button>
           <button type="button" className="btn sub small" onClick={() => window.location.reload()}>新しいほうを開く</button>
@@ -311,7 +315,7 @@ function EditorScreen({ deck, templates }: { deck: CanvasDeck; templates: Templa
                   setDragging(null);
                 }}
               >
-                <button type="button" className={styles.slideItem} aria-current={s.id === doc.id ? "page" : undefined} aria-label={`${i + 1}. ${slideTitle(s, i + 1)}`} onClick={() => open(s.id)}>
+                <button type="button" className={styles.slideItem} aria-current={s.id === doc.id ? "page" : undefined} aria-label={`${i + 1}. ${slideName(slideHeading(s), i + 1)}`} onClick={() => open(s.id)}>
                   <span>{i + 1}</span>
                   <span className={styles.slideThumb}><DocThumb doc={s} theme={theme} page={i + 1} /></span>
                 </button>
@@ -392,7 +396,10 @@ function EditorScreen({ deck, templates }: { deck: CanvasDeck; templates: Templa
         <aside className={styles.panel} aria-label="設定">
           <div className={`segmented ${styles.panelTabs}`} role="tablist">
             {TABS.map(([k, name]) => (
-              <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{name}</button>
+              <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => {
+                setTab(k);
+                if (k === "theme") setThemesWanted(true);
+              }}>{name}</button>
             ))}
           </div>
           {tab === "part" && <PartPanel doc={doc} theme={theme} selected={selected} onSlide={onSlide} />}
@@ -407,18 +414,7 @@ function EditorScreen({ deck, templates }: { deck: CanvasDeck; templates: Templa
             />
           )}
           {tab === "theme" && (
-            <div className={styles.panelBody}>
-              <p className={styles.tip}>押すと、この資料の色・書体・背景・見出しの場所が、まとめて替わります。</p>
-              <div className={styles.themeList}>
-                {templates.map((t) => (
-                  <button key={t.id} type="button" onClick={() => commit((s) => ({ ...s, theme: t.theme, slides: s.slides.map((d) => refit(d, t.theme)) }))}>
-                    <span><ThemeThumb theme={t.theme} /></span>
-                    {t.name}
-                  </button>
-                ))}
-              </div>
-              <a className="btn sub small" href="/templates">会社の型を作る</a>
-            </div>
+            <ThemePanel choices={themes} onPick={(theme) => commit((s) => ({ ...s, theme, slides: s.slides.map((d) => refit(d, theme)) }))} />
           )}
         </aside>
       </div>
@@ -430,6 +426,25 @@ function EditorScreen({ deck, templates }: { deck: CanvasDeck; templates: Templa
         </div>
         {layoutOpen && <LayoutPicker theme={theme} onPick={addSlide} />}
       </dialog>
+    </div>
+  );
+}
+
+function ThemePanel({ choices: { templates, error }, onPick }: { choices: ReturnType<typeof useTemplates>; onPick: (theme: Theme) => void }) {
+  return (
+    <div className={styles.panelBody}>
+      <p className={styles.tip}>押すと、この資料の色・書体・背景・見出しの場所が、まとめて替わります。</p>
+      {error && <p className="notice error" role="alert">{error}</p>}
+      {!templates && <p className={styles.tip}>型を読み込んでいます…</p>}
+      <div className={styles.themeList}>
+        {templates?.map(({ id, name, theme, failed }) => (
+          <button key={id} type="button" disabled={!theme} onClick={() => theme && onPick(theme)}>
+            <span>{theme && <ThemeThumb theme={theme} />}</span>
+            {failed ? `${name}（読み込めませんでした）` : name}
+          </button>
+        ))}
+      </div>
+      <a className="btn sub small" href="/templates">会社の型を作る</a>
     </div>
   );
 }

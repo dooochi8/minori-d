@@ -2,8 +2,8 @@
 
 import { useRef, useState } from "react";
 import { ThemeThumb } from "@/components/deck/SlideView";
+import { useTemplates } from "@/components/templates/useTemplates";
 import type { LayoutKey } from "@/lib/canvas/layouts";
-import type { TemplateSummary } from "@/lib/canvas/store";
 import styles from "./library.module.css";
 
 const STARTERS: { key: string; name: string; layouts: LayoutKey[] }[] = [
@@ -14,8 +14,7 @@ const STARTERS: { key: string; name: string; layouts: LayoutKey[] }[] = [
 ];
 
 /** 新しい資料を作る。型と、はじめに入れるスライドを選ぶ */
-export function NewDeck({ templates, label = "新しく作る", initial, className = "btn" }: {
-  templates: TemplateSummary[];
+export function NewDeck({ label = "新しく作る", initial, className = "btn" }: {
   label?: string;
   /** はじめに選んでおく型 */
   initial?: string;
@@ -24,7 +23,10 @@ export function NewDeck({ templates, label = "新しく作る", initial, classNa
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
-  const [templateId, setTemplateId] = useState(initial ?? templates[0].id);
+  const { templates, error: templatesError } = useTemplates(open);
+  const [picked, setPicked] = useState(initial);
+  // 選んでいなければ、いちばん新しい自分の型（なければ、はじめから入っている型）
+  const templateId = picked ?? templates?.[0].id;
   const [starter, setStarter] = useState(STARTERS[0]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -89,21 +91,22 @@ export function NewDeck({ templates, label = "新しく作る", initial, classNa
             <span className={styles.label}>型</span>
             <fieldset className={styles.themes} style={{ marginTop: "0.75rem" }}>
               <legend className="sr-only">型を選ぶ</legend>
-              {open &&
-                templates.map((t) => (
+              {templates?.map((t) => (
                   <label key={t.id} className={styles.themeOption}>
-                    <input type="radio" name={`template-${initial ?? ""}`} value={t.id} checked={templateId === t.id} onChange={() => setTemplateId(t.id)} />
+                    <input type="radio" name={`template-${initial ?? ""}`} value={t.id} checked={templateId === t.id} onChange={() => setPicked(t.id)} />
                     <span className={styles.preview} style={{ display: "block" }}>
-                      <ThemeThumb theme={t.theme} />
+                      {t.theme && <ThemeThumb theme={t.theme} />}
                     </span>
                     <span className={styles.themeName}>{t.name}</span>
                   </label>
                 ))}
             </fieldset>
+            {!templates && <p className={styles.help}>型を読み込んでいます…</p>}
+            {templatesError && <p className="notice error" role="alert">{templatesError}</p>}
           </div>
           {error && <p className="notice error" role="alert">{error}</p>}
           <div className={styles.right}>
-            <button type="submit" className="btn" disabled={busy}>
+            <button type="submit" className="btn" disabled={busy || !templateId}>
               {busy ? "作っています…" : "作って編集する"}
             </button>
           </div>

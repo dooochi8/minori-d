@@ -1,12 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getCurrentUser } from "@/lib/auth/session";
 import { createDeck } from "@/lib/deck/store";
-import { formatError, utf8Bytes, validateDeckHtml } from "@/lib/deck/validate";
+import { collapseSpaces, formatError, utf8Bytes, validateDeckHtml } from "@/lib/deck/validate";
 import { MAX_FILE_BYTES, MAX_TITLE_LENGTH } from "@/lib/deck/limits";
 
 const noStore = { "Cache-Control": "no-store" };
-/** JSON の包み（タイトルなど）のぶんの余裕 */
-const MAX_REQUEST_BYTES = Math.ceil(MAX_FILE_BYTES * 1.1) + 4096;
+/** JSON にすると引用符と改行が 2 バイトになるので、その分の余裕を見る。1 MiB の判定は validateDeckHtml がする */
+const MAX_REQUEST_BYTES = MAX_FILE_BYTES * 2 + 4096;
 
 /** HTML の資料を取り込む。ログインした本人だけ */
 export async function POST(request: NextRequest) {
@@ -37,8 +37,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ errors: result.errors.map(formatError) }, { status: 422, headers: noStore });
   }
 
-  const given = typeof body.title === "string" ? body.title.replace(/\s+/g, " ").trim() : "";
-  const title = (given || result.slides[0].title).slice(0, MAX_TITLE_LENGTH);
+  const given = typeof body.title === "string" ? collapseSpaces(body.title) : "";
+  const title = (given.trim() ? given : result.slides[0].title).slice(0, MAX_TITLE_LENGTH);
   const id = await createDeck(user.id, title, result.slides);
   return NextResponse.json({ id, title, slideCount: result.slides.length }, { status: 201, headers: noStore });
 }

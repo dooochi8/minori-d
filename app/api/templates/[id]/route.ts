@@ -2,7 +2,16 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getCurrentUser } from "@/lib/auth/session";
 import { bytesOf, fail, NO_STORE, readJson } from "@/lib/canvas/http";
 import { MAX_THEME_BYTES, themeSchema } from "@/lib/canvas/schema";
-import { deleteTemplate, updateTemplate } from "@/lib/canvas/store";
+import { deleteTemplate, getTemplateTheme, updateTemplate } from "@/lib/canvas/store";
+
+export async function GET(_request: NextRequest, ctx: RouteContext<"/api/templates/[id]">) {
+  const user = await getCurrentUser();
+  if (!user) return fail(401, "ログインしてください");
+  const { id } = await ctx.params;
+  const theme = await getTemplateTheme(user.id, id);
+  if (!theme) return fail(404, "見つかりません");
+  return NextResponse.json({ theme }, { headers: NO_STORE });
+}
 
 export async function PUT(request: NextRequest, ctx: RouteContext<"/api/templates/[id]">) {
   const user = await getCurrentUser();

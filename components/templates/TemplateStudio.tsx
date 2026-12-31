@@ -132,7 +132,7 @@ export function TemplateStudio({ templates }: { templates: TemplateSummary[] }) 
               </div>
             ) : (
               <div className={styles.actions}>
-                <NewDeck templates={templates} initial={t.id} label="この型で作る" className="btn sub small" />
+                <NewDeck initial={t.id} label="この型で作る" className="btn sub small" />
                 <button
                   type="button"
                   className="btn quiet small"

@@ -5,7 +5,7 @@
  * 3. 見出し → 上の段から、左から右へ、の順に時刻を付ける
  */
 import type { MotionKey } from "./motion";
-import type { Anim, El, SlideDoc } from "./schema";
+import { MAX_DELAY, type Anim, type El, type SlideDoc } from "./schema";
 
 type Unit = { els: El[]; x: number; y: number; w: number; h: number; title: boolean };
 export type AutoStyle = "flow" | "together";
@@ -111,7 +111,16 @@ export function autoAnimate(doc: SlideDoc, style: AutoStyle = "flow"): SlideDoc 
     });
     at += gap * (row.length - 1) + (style === "flow" ? length * 0.6 : length * 0.8) + extra * 0.5;
   }
-  return { ...doc, els: doc.els.map((e) => ({ ...e, an: next.get(e.id) })) };
+  // 部品が多くて待ち時間の上限を超えるときは、順番を保ったまま全体を縮める
+  const last = Math.max(0, ...[...next.values()].map((a) => a.d));
+  const f = last > MAX_DELAY ? MAX_DELAY / last : 1;
+  return {
+    ...doc,
+    els: doc.els.map((e) => {
+      const an = next.get(e.id);
+      return { ...e, an: an && { ...an, d: Math.min(round(an.d * f), MAX_DELAY) } };
+    }),
+  };
 }
 
 export function clearAnimations(doc: SlideDoc): SlideDoc {
@@ -124,7 +133,7 @@ export function changeSpeed(doc: SlideDoc, factor: number): SlideDoc {
   if (!ans.length) return doc;
   let f = factor;
   for (const a of ans) {
-    if (a.d > 0) f = Math.min(f, 30 / a.d);
+    if (a.d > 0) f = Math.min(f, MAX_DELAY / a.d);
     f = Math.min(f, 15 / a.t);
   }
   f = Math.max(f, ...ans.map((a) => Math.min(1, 0.2 / a.t)));
@@ -161,7 +170,7 @@ export function moveClip(doc: SlideDoc, from: number, to: number): SlideDoc {
   for (let i = 1; i < times.length; i++) if (times[i] - times[i - 1] < 0.05) times[i] = round(times[i - 1] + 0.2);
   const order = [...clips];
   order.splice(to, 0, ...order.splice(from, 1));
-  const at = new Map(order.flatMap((c, i) => c.ids.map((id) => [id, Math.min(times[i], 30)] as const)));
+  const at = new Map(order.flatMap((c, i) => c.ids.map((id) => [id, Math.min(times[i], MAX_DELAY)] as const)));
   return {
     ...doc,
     els: doc.els.map((e) => {

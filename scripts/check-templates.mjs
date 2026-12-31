@@ -46,7 +46,8 @@ try {
     await page.getByRole("heading", { name: `${mark} ${kind}` }).waitFor();
     const t = (await templates()).find((x) => x.name === `${mark} ${kind}`);
     assert.ok(t);
-    console.log(kind, JSON.stringify(t.theme, (k, v) => (typeof v === "string" && v.startsWith("data:") ? `画像 ${v.length}` : v)));
+    const { theme } = await (await ctx.request.get(`${base}/api/templates/${t.id}`)).json();
+    console.log(kind, JSON.stringify(theme, (k, v) => (typeof v === "string" && v.startsWith("data:") ? `画像 ${v.length}` : v)));
     assert.ok(sent.every((r) => r.url.startsWith(base) && !r.body.includes("中期計画")));
     step(`${kind} から型を作れる`);
   }

@@ -3,7 +3,6 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { EditorLoader } from "@/components/editor/Editor";
 import { requireUser } from "@/lib/auth/session";
-import { listTemplates } from "@/lib/canvas/store";
 import { getDeckOutline } from "@/lib/deck/store";
 
 export const metadata: Metadata = { title: "編集 · minori space" };
@@ -14,7 +13,7 @@ async function ProtectedEditor({ params }: { params: PageProps<"/deck/[id]/edit"
   const deck = await getDeckOutline(user.id, id);
   // 取り込んだ HTML の資料と、アーカイブした資料は、画面では直せない
   if (!deck || deck.kind !== "canvas" || deck.archivedAt) notFound();
-  return <EditorLoader deckId={deck.id} templates={await listTemplates(user.id)} />;
+  return <EditorLoader deckId={deck.id} />;
 }
 
 export default function EditPage(props: PageProps<"/deck/[id]/edit">) {
