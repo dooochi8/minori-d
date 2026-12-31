@@ -12,11 +12,11 @@ export const evidenceByKey = new Map([["vacuous-test", { since: "2026-12-15", ph
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/u;
 const KEY = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
-const SOURCE = /^(?:dooochi8\/[\w.-]+#\d+|#\d+|HIRANO-\d+)$/u;
+const SOURCE = /^(?:dooochi8\/[\w.-]+#\d+|#\d+)$/u;
 const STATES = [
   { kind: "recorded", pattern: /^記録$/u },
-  { kind: "encoded", pattern: /^ルール化 (?:HIRANO-\d+|#\d+)$/u },
-  { kind: "pending", pattern: /^ルール化待ち (?:HIRANO-\d+|#\d+)$/u },
+  { kind: "encoded", pattern: /^ルール化 #\d+$/u },
+  { kind: "pending", pattern: /^ルール化待ち #\d+$/u },
   { kind: "once", pattern: /^一回限り$/u },
   { kind: "prose", pattern: /^文章のみ: \S.*$/u },
 ];
@@ -73,12 +73,12 @@ export function parseLedger(markdown) {
     }
     const [date, source, key, summary, state] = cells;
     if (!isCalendarDate(date)) problems.push(`${row}件目: 日付は実在する日を YYYY-MM-DD（JST）で書く`);
-    if (!SOURCE.test(source)) problems.push(`${row}件目: 出典は PR（#N、別リポジトリは dooochi8/名前#N）か Linear イシュー（HIRANO-N）だけを書く`);
+    if (!SOURCE.test(source)) problems.push(`${row}件目: 出典は PR か Issue の番号（#N、別リポジトリは dooochi8/名前#N）だけを書く`);
     if (!KEY.test(key)) problems.push(`${row}件目: 分類キーは小文字英数字とハイフン（harness.config.json のルール ID か短い英語）`);
     if (summary === "") problems.push(`${row}件目: 指摘の要約が空`);
     const kind = stateKind(state);
     if (kind === null) {
-      problems.push(`${row}件目: 状態は「記録」「ルール化 HIRANO-N か #N」「ルール化待ち HIRANO-N か #N」「一回限り」「文章のみ: 理由」のどれか`);
+      problems.push(`${row}件目: 状態は「記録」「ルール化 #N」「ルール化待ち #N」「一回限り」「文章のみ: 理由」のどれか`);
     }
     return { row, date, source, key, summary, state, kind };
   });

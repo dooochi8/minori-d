@@ -25,7 +25,7 @@
     "test": "pnpm test:app && pnpm test:harness",
     "test:app": "vitest run",
     "test:harness": "node --test tests/harness/*.test.mjs",
-    "drive": "node scripts/drive.mjs",
+    "drive": "pnpm build && node scripts/drive.mjs",
     "verify": "pnpm lint && pnpm check:harness && pnpm check:mistakes && pnpm check:skills && pnpm typecheck && pnpm test && pnpm build"
   },
   "dependencies": {

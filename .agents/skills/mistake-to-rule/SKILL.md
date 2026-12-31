@@ -5,7 +5,7 @@ description: 人間によるエージェントの修正、繰り返すレビュ�
 
 # mistake-to-rule
 
-エージェントのミスを、次のエージェントが読み飛ばせない仕組みに変える。文章の注意書きは強制できないため、最後の手段にする。考え方は `principle-encode-lessons-in-structure`、層の順序と `harness-check` の使い方は dev-base の `docs/harness.md` を正本とする。このリポジトリの検証パイプラインは [docs/harness/README.md](../../../docs/harness/README.md)。
+エージェントのミスを、次のエージェントが読み飛ばせない仕組みに変える。文章の注意書きは強制できないため、最後の手段にする。考え方は `principle-encode-lessons-in-structure`、層の順序と `harness-check` の使い方は dev-base の `docs/harness.md` を正本とする。このリポジトリの検証パイプラインは [開発手順](../../../docs/development.md) の「禁止ルール（harness）」。
 
 ## ガードレール
 

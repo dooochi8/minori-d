@@ -53,7 +53,7 @@ minori_v2 と同じ oxlint に、Next.js と jsx-a11y の規則を足してい�
 
 ## ブラウザでの通し確認
 
-`pnpm build` のあとに `pnpm drive` を実行します。シナリオごとに空の DB と空いているポートでサーバーを起動するので、`.env.local` は要らず、手元の `local.db` も触りません。Playwright は依存に入れていないので、手元に入っているものを使います（別の場所なら `NODE_PATH` で渡します）。
+`pnpm drive` は、いまのコードを build してから、シナリオごとに空の DB と空いているポートでサーバーを起動します。`.env.local` は要らず、手元の `local.db` も触りません。Playwright は依存に入れていないので、手元に入っているものを使います（別の場所なら `NODE_PATH` で渡します）。
 
 | シナリオ | 確かめること |
 |---|---|
@@ -65,7 +65,7 @@ minori_v2 と同じ oxlint に、Next.js と jsx-a11y の規則を足してい�
 | `editor` | 編集画面、自動保存、競合 |
 | `templates` | PowerPoint・PDF から会社の型を作る |
 
-`pnpm drive editor` のように選べます。証跡は `.artifacts/drive/<時刻>/` に出ます。Google との行き来は、鍵がないので確かめていません。
+`pnpm drive editor` のように選べます。飛ばした確認（`SKIP`）が1つでもあれば失敗にします。証跡は `.artifacts/drive/<時刻>/` に出ます。Google との行き来は、鍵がないので確かめていません。
 
 ## Vercel
 

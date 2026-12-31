@@ -55,6 +55,18 @@ function stop(server) {
   });
 }
 
+const cleanups = new Set();
+let stopping = false;
+async function stopAll(exitCode) {
+  if (stopping) return;
+  stopping = true;
+  await Promise.all([...cleanups].map((cleanup) => cleanup()));
+  process.exit(exitCode);
+}
+process.on("SIGINT", () => stopAll(130));
+process.on("SIGTERM", () => stopAll(143));
+process.on("SIGHUP", () => stopAll(129));
+
 async function drive(name, evidence) {
   const { script, entry } = SCENARIOS[name];
   const shots = path.join(evidence, name);
@@ -64,6 +76,11 @@ async function drive(name, evidence) {
   let server = null;
   let log = "";
   let passed = false;
+  const cleanup = async () => {
+    if (server) await stop(server);
+    rmSync(work, { recursive: true, force: true });
+  };
+  cleanups.add(cleanup);
   try {
     const port = await freePort();
     const origin = `http://localhost:${port}`;
@@ -73,7 +90,7 @@ async function drive(name, evidence) {
       BETTER_AUTH_URL: origin,
       GOOGLE_CLIENT_ID: "drive",
       GOOGLE_CLIENT_SECRET: "drive",
-      ALLOWED_EMAILS: "drive@example.com",
+      ALLOWED_EMAILS: "drive@example.com,other@example.com",
       DATABASE_URL: `file:${path.join(work, "drive.db")}`,
       DATABASE_AUTH_TOKEN: "",
       BASE_URL: `${origin}${entry}`,
@@ -94,12 +111,12 @@ async function drive(name, evidence) {
       timeout: SCENARIO_TIMEOUT_MS,
     });
     log = result.stdout + result.stderr;
-    passed = /^(?:PASS|ok) /mu.test(log) && !/^FAIL /mu.test(log);
+    passed = /^(?:PASS|ok) /mu.test(log) && !/^(?:FAIL|SKIP) /mu.test(log);
   } catch (error) {
     log = `${error.stdout ?? ""}${error.stderr ?? ""}${error.message}\n`;
   } finally {
-    if (server) await stop(server);
-    rmSync(work, { recursive: true, force: true });
+    await cleanup();
+    cleanups.delete(cleanup);
   }
   writeFileSync(path.join(shots, "log.txt"), log);
   const checks = log.split("\n").filter((line) => /^(?:PASS|ok) /u.test(line)).length;

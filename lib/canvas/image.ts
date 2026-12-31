@@ -20,7 +20,6 @@ export const blobToDataUrl = (blob: Blob) =>
     reader.readAsDataURL(blob);
   });
 
-/** 2D の描画面を取り出す。ブラウザが面を渡せないとき（メモリ不足など）は、理由を伝えて止める */
 export function context2d(canvas: HTMLCanvasElement, options?: CanvasRenderingContext2DSettings): CanvasRenderingContext2D {
   const context = canvas.getContext("2d", options);
   if (!context) throw new Error("画像を描く準備ができませんでした");
