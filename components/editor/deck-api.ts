@@ -19,7 +19,9 @@ async function call<T>(url: string, init?: RequestInit): Promise<T> {
 const send = <T>(method: "POST" | "PUT", url: string, body: unknown) =>
   call<T>(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
-export type DeckPatch = { rev: number; title?: string; theme?: Theme; slides: SlideDoc[]; order?: string[] };
+export type DeckPatch = { rev: number; saveId: string; title?: string; theme?: Theme; slides: SlideDoc[]; order?: string[] };
+
+export const loadHead = (id: string, signal?: AbortSignal) => call<CanvasHead>(`/api/canvas/${id}`, { signal });
 
 /** 保存して、新しい版を返す */
 export const putDeck = async (id: string, patch: DeckPatch): Promise<number> =>
@@ -34,7 +36,7 @@ const LOAD_TRIES = 3;
 /** 資料の全部を、何回かに分けて読む。読んでいる間に保存されて版が変わったら、最初から読み直す */
 export async function loadDeck(id: string, signal?: AbortSignal): Promise<CanvasDeck> {
   for (let i = 0; i < LOAD_TRIES; i++) {
-    const head = await call<CanvasHead>(`/api/canvas/${id}`, { signal });
+    const head = await loadHead(id, signal);
     const slides: SlideDoc[] = [];
     let from: number | null = 0;
     while (from !== null) {

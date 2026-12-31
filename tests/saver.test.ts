@@ -17,8 +17,10 @@ const { listDecks } = await import("@/lib/deck/store");
 const { db } = await import("@/lib/db");
 const { user } = await import("@/lib/db/schema-auth");
 
-/** 保存 1 回ごとの通信の具合。lost は「届いたが返事がない」、down は「届かない」 */
-let line: ("ok" | "lost" | "down")[] = [];
+/** 保存 1 回ごとの通信の具合。lost は「届いたが返事がない」、down は「届かない」、late は「返事がなく、あとから届く」 */
+let line: ("ok" | "lost" | "down" | "late")[] = [];
+/** 「late」で止めてある保存。呼ぶと、いま届く */
+let late: (() => Promise<unknown>)[] = [];
 let puts: DeckPatch[] = [];
 
 const answer = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
@@ -31,6 +33,10 @@ async function server(url: string, init?: RequestInit): Promise<Response> {
   const state = line.shift() ?? "ok";
   if (state === "down") throw new TypeError("fetch failed");
   const patch = JSON.parse(String(init.body)) as DeckPatch;
+  if (state === "late") {
+    late.push(() => store.saveCanvasDeck("me", id, patch));
+    throw new TypeError("fetch failed");
+  }
   puts.push(patch);
   const result = await store.saveCanvasDeck("me", id, patch);
   if (state === "lost") throw new TypeError("fetch failed");
@@ -45,6 +51,7 @@ beforeAll(async () => {
 });
 beforeEach(() => {
   line = [];
+  late = [];
   puts = [];
   vi.stubGlobal("fetch", server);
 });
@@ -143,6 +150,41 @@ test("ほかの画面で直されていたら、上書きせずに止まる。�
     expect(saver.stopped).toBe(true);
     expect((await read(id)).title).toBe("ほかの画面");
   }
+});
+
+test("型だけの保存が届かず、ほかの画面がスライドを足していたら、消さずに止まる", async () => {
+  const { id, base, states, saver } = await open();
+  line = ["down"];
+  await saver.flush(() => ({ ...base, theme: { ...base.theme } }));
+  const added = buildSlide("table", DEFAULT_THEME);
+  await store.saveCanvasDeck("me", id, { rev: 0, saveId: "other", slides: [added], order: [...base.slides.map((s) => s.id), added.id] });
+  expect(await saver.flush(() => withNotes(base, "この画面"))).toBe(false);
+  expect(states.at(-1)!.kind).toBe("conflict");
+  expect((await read(id)).slides).toHaveLength(3);
+});
+
+test("あきらめた保存があとから届いても、元に戻した中身のまま。間に合って届いたときは、続きから直せる", async () => {
+  const slow = await open();
+  line = ["late"];
+  await slow.saver.flush(() => withNotes(slow.base, "あきらめた直し"));
+  expect(await slow.saver.flush(() => slow.base)).toBe(true);
+  expect(await late[0]()).toEqual({ ok: false, reason: "conflict" });
+  expect(await read(slow.id)).toEqual(slow.base);
+
+  const quick = await open();
+  late = [];
+  line = ["late"];
+  await quick.saver.flush(() => withNotes(quick.base, "あきらめた直し"));
+  const send = globalThis.fetch;
+  // 確かめたあと、次の保存の直前に届く
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (init?.method === "PUT") await late.shift()?.();
+    return send(url, init);
+  });
+  const next = withNotes(quick.base, "次の直し");
+  expect(await quick.saver.flush(() => next)).toBe(true);
+  expect(quick.states.some((s) => s.kind === "conflict")).toBe(false);
+  expect(await read(quick.id)).toEqual(next);
 });
 
 test("並べ替えだけが届かなかったときは、届いたことにしない", async () => {

@@ -69,6 +69,8 @@ export function defaultLength(kind: MotionKey, el: { t: string; s?: string }): n
 /** スライドを開いてから、動きが全部終わるまでの秒数 */
 export function motionEnd(an: { k: MotionKey; d: number; t: number }): number {
   if (an.k === "ken") return an.d + Math.max(an.t, KEN);
+  // 棒グラフの最後の棒は、長さの指定より 1 割ほど遅れて伸びきる
+  if (an.k === "draw") return an.d + an.t * 1.1;
   return an.d + an.t + ((MOTIONS[an.k] as Motion).loop ?? 0) * LOOPS;
 }
 

@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CANVAS_CSS } from "@/lib/canvas/css";
+import { textLayout } from "@/lib/canvas/frame";
 import { motionEnd } from "@/lib/canvas/motion";
-import { fontStack, renderSlide, textLayout } from "@/lib/canvas/render";
+import { fontStack, renderSlide } from "@/lib/canvas/render";
 import { MAX_TEXT, type Color, type El, type SlideDoc, type Theme } from "@/lib/canvas/schema";
 import { SLIDE_HEIGHT, SLIDE_WIDTH } from "@/lib/deck/types";
 import { useFitScale } from "@/components/deck/hooks";

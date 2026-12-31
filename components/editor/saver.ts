@@ -1,5 +1,5 @@
 import type { SlideDoc, Theme } from "@/lib/canvas/schema";
-import { ApiError, createDeck, loadDeck, putDeck, type DeckPatch } from "./deck-api";
+import { ApiError, createDeck, loadHead, putDeck, type DeckPatch } from "./deck-api";
 
 export type Snapshot = { title: string; theme: Theme; slides: SlideDoc[] };
 export type SaveState =
@@ -32,24 +32,16 @@ export function chunk(slides: SlideDoc[], max = CHUNK_CHARS): SlideDoc[][] {
   return chunks;
 }
 
-/** 項目の並びと、値のない項目を気にせずに比べる（サーバーは形を確かめるときに、項目を並べ直す） */
-function same(a: unknown, b: unknown): boolean {
-  if (a === b) return true;
-  if (typeof a !== "object" || typeof b !== "object" || !a || !b || Array.isArray(a) !== Array.isArray(b)) return false;
-  const [x, y] = [a as Record<string, unknown>, b as Record<string, unknown>];
-  return [...new Set([...Object.keys(x), ...Object.keys(y)])].every((k) => same(x[k], y[k]));
-}
-
 /**
  * 資料の保存。サーバーにあるはずの中身（saved）を、送り終えるたびに進めて、いまの中身との違いだけを送る。
- * 返事が届かなかったときは、保存されたかどうかが分からない。次に送る前にサーバーを読み、どちらだったかを確かめる。
+ * 返事が届かなかったときは、保存されたかどうかが分からない。保存ごとの id をサーバーに残し、次に送る前に読んで確かめる。
  */
 export class Saver {
   /** 食い違いが見つかったあとは、もう送らない */
   stopped = false;
   private running: Promise<unknown> | null = null;
-  /** 返事が届かなかった保存が、届いていたときの中身 */
-  private unsure: { after: Snapshot; ordered: boolean } | null = null;
+  /** 返事が届かなかった保存と、それが届いていたときの中身。どれも同じ版に向けて送ったので、届くのは 1 つまで */
+  private unsure: { saveId: string; after: Snapshot }[] = [];
   private copy: { id: string; title: string; saver: Saver } | null = null;
 
   constructor(
@@ -61,7 +53,7 @@ export class Saver {
 
   /** まだ保存できていない直しがあるか */
   needsSave(now: Snapshot): boolean {
-    return now !== this.saved || this.unsure !== null;
+    return now !== this.saved || this.unsure.length > 0;
   }
 
   /** latest が返す中身まで保存する。全部保存できたら true */
@@ -92,7 +84,7 @@ export class Saver {
 
   /** この画面の中身を、別の資料として残す。途中で失敗しても、次は同じ資料に続きから送る */
   async saveAsCopy(target: Snapshot): Promise<string> {
-    if (!this.copy) {
+    if (!this.copy || this.copy.saver.stopped) {
       const title = `${target.title}（この画面の直し）`.slice(0, 200);
       const id = await createDeck(title);
       // できたばかりの資料は、はじめの型と 1 枚を持つ。型は写しと比べて必ず送り、はじめの 1 枚は並びから外して消す
@@ -101,62 +93,56 @@ export class Saver {
     const { id, title, saver } = this.copy;
     if (!(await saver.flush(() => ({ ...target, title })))) throw new Error("別の資料として残せませんでした。もう一度お試しください。");
     this.saved = target;
-    this.unsure = null;
+    this.unsure = [];
     return id;
   }
 
   private async sendAll(target: Snapshot): Promise<void> {
-    await this.settle();
+    if (this.unsure.length) await this.settle();
     // 型は画像を含んで大きいことがあるので、スライドとは別に送る
-    if (target.theme !== this.saved.theme) await this.send({ theme: target.theme, slides: [] }, { ...this.saved, theme: target.theme });
-    if (target === this.saved) return;
+    if (target.theme !== this.saved.theme && !(await this.send({ theme: target.theme, slides: [] }, { ...this.saved, theme: target.theme }))) {
+      return this.sendAll(target);
+    }
     const before = new Map(this.saved.slides.map((s) => [s.id, s]));
+    // 送る直しがなくても、並びと名前は必ず 1 回送る。遅れて届いた古い保存は、版が進んでいるので断られる
     const chunks = chunk(target.slides.filter((s) => before.get(s.id) !== s));
     for (const [i, slides] of chunks.entries()) {
-      if (i === chunks.length - 1) {
-        await this.send({ slides, order: target.slides.map((s) => s.id), title: titleOf(target) }, target);
-      } else {
-        const sent = new Map(slides.map((s) => [s.id, s]));
-        const kept = this.saved.slides.map((s) => sent.get(s.id) ?? s);
-        await this.send({ slides }, { ...this.saved, slides: [...kept, ...slides.filter((s) => !before.has(s.id))] });
-      }
+      const last = i === chunks.length - 1;
+      const sent = new Map(slides.map((s) => [s.id, s]));
+      const kept = this.saved.slides.map((s) => sent.get(s.id) ?? s);
+      const done = last
+        ? await this.send({ slides, order: target.slides.map((s) => s.id), title: titleOf(target) }, target)
+        : await this.send({ slides }, { ...this.saved, slides: [...kept, ...slides.filter((s) => !before.has(s.id))] });
+      if (!done) return this.sendAll(target);
     }
   }
 
-  /** 1 回送る。届いたら、サーバーの中身は after になる */
-  private async send(patch: Omit<DeckPatch, "rev">, after: Snapshot): Promise<void> {
+  /** 1 回送る。届いたら、サーバーの中身は after になる。前に送った分があとから届いていて、違いを取り直すときは false */
+  private async send(patch: Omit<DeckPatch, "rev" | "saveId">, after: Snapshot): Promise<boolean> {
+    const saveId = crypto.randomUUID();
     try {
-      this.rev = await putDeck(this.id, { rev: this.rev, ...patch });
-      this.saved = after;
+      this.rev = await putDeck(this.id, { rev: this.rev, saveId, ...patch });
     } catch (e) {
       const status = e instanceof ApiError ? e.status : null;
-      // 400 番台は、サーバーが断って何も書いていない。409 だけは、自分の保存が先に届いていたせいかもしれない
-      if (status !== null && status < 500 && status !== 409) throw e;
-      this.unsure = { after, ordered: !!patch.order };
-      if (status !== 409) throw e;
-      await this.settle();
-      if (this.saved !== after) throw new Conflict();
+      if (status === 409 && (await this.settle())) return false;
+      // ほかの 400 番台は、サーバーが断って何も書いていない
+      if (status === null || status >= 500) this.unsure.push({ saveId, after });
+      throw e;
     }
+    this.saved = after;
+    this.unsure = [];
+    return true;
   }
 
-  /** 返事が届かなかった保存が、届いていたかを確かめる */
-  private async settle(): Promise<void> {
-    if (!this.unsure) return;
-    const { after, ordered } = this.unsure;
-    const server = await loadDeck(this.id);
-    if (server.rev !== this.rev) {
-      // 版は 1 回の保存で 1 つ進む。ちょうど 1 つ進み、送った中身がそのまま入っていれば、自分の保存が届いていた
-      const found = new Map(server.slides.map((s) => [s.id, s]));
-      const arrived =
-        server.rev === this.rev + 1 &&
-        server.title === titleOf(after) &&
-        same(after.theme, server.theme) &&
-        after.slides.every((s) => same(s, found.get(s.id))) &&
-        (!ordered || same(after.slides.map((s) => s.id), server.slides.map((s) => s.id)));
-      if (!arrived) throw new Conflict();
-      this.saved = after;
-      this.rev = server.rev;
-    }
-    this.unsure = null;
+  /** 返事が届かなかった保存が、届いていたかを確かめる。ほかの画面の保存で版が進んでいたら、食い違い */
+  private async settle(): Promise<boolean> {
+    const head = await loadHead(this.id);
+    const arrived = this.unsure.find((u) => u.saveId === head.saveId);
+    if (arrived) {
+      this.saved = arrived.after;
+      this.rev = head.rev;
+      this.unsure = [];
+    } else if (head.rev !== this.rev) throw new Conflict();
+    return !!arrived;
   }
 }

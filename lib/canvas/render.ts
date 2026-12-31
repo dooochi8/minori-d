@@ -3,8 +3,9 @@
  * 文字は全部エスケープし、色・書体・画像は schema.ts で形を確かめたものだけが入る。
  */
 import { CANVAS_OPEN } from "./css";
+import { inFrame, textLayout } from "./frame";
 import { ICONS } from "./icons";
-import { COLOR_TOKENS, inFrame, type Color, type El, type ElOf, type SlideDoc, type Theme } from "./schema";
+import { COLOR_TOKENS, type Color, type El, type ElOf, type SlideDoc, type Theme } from "./schema";
 
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -109,13 +110,6 @@ function textInner(el: ElOf<"text"> | ElOf<"shape">): string {
   if (lines) return lines.map((l) => `<div class="li">${one(l)}</div>`).join("");
   return `<div>${one(el.s)}</div>`;
 }
-
-/** 書いていないときの、そろえと行の高さ。編集画面の入力欄も、これに合わせる */
-export const textLayout = (el: ElOf<"text"> | ElOf<"shape">) => ({
-  va: el.va ?? (el.t === "shape" ? "middle" : "top"),
-  al: el.al ?? (el.t === "shape" ? "center" : "left"),
-  big: el.fs >= 32,
-});
 
 function textClass(el: ElOf<"text"> | ElOf<"shape">): string {
   const { va, al, big } = textLayout(el);

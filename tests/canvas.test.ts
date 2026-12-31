@@ -2,9 +2,10 @@ import { describe, expect, test } from "vitest";
 import { autoAnimate, changeSpeed, clearAnimations, clipsOf, moveClip } from "@/lib/canvas/auto";
 import { buildSlide, LAYOUT_KEYS, refit, shape, text } from "@/lib/canvas/layouts";
 import { MOTION_CSS, MOTION_KEYS, motionEnd, motionFits } from "@/lib/canvas/motion";
+import { inFrame, slideHeading } from "@/lib/canvas/frame";
 import { CANVAS_OPEN } from "@/lib/canvas/css";
 import { renderSlide } from "@/lib/canvas/render";
-import { elementSchema, MAX_ELEMENTS, slideSchema, MAX_TEXT, slideHeading, themeSchema, withinLimits, type SlideDoc } from "@/lib/canvas/schema";
+import { elementSchema, MAX_ELEMENTS, slideSchema, MAX_TEXT, themeSchema, withinLimits, type SlideDoc } from "@/lib/canvas/schema";
 import { BUILTIN_THEMES, DEFAULT_THEME } from "@/lib/canvas/themes";
 
 const box = { x: 100, y: 100, w: 300, h: 80 };
@@ -61,6 +62,13 @@ describe("描く", () => {
     expect(renderSlide(aside, DEFAULT_THEME, 1, { editing: true })).toContain("下書きのメモ");
     expect(slideHeading(aside)).not.toBe("下書きのメモ");
   });
+  test.each([
+    ["すぐ下の、上そろえの文字", text("下書き", { x: 100, y: 740, w: 400, h: 72 }), false],
+    ["すぐ下の、箱より長い文字", text("あ".repeat(60), { x: 100, y: 735, w: 200, h: 10 }), false],
+    ["すぐ上の、下そろえの長い文字", text("あ".repeat(60), { x: 100, y: -60, w: 200, h: 50 }, { va: "bottom" }), false],
+    ["上からあふれて入る表", { id: "t", t: "table" as const, x: 100, y: -120, w: 600, h: 100, fs: 20, c: "ink" as const, rows: Array.from({ length: 12 }, () => ["あ"]) }, true],
+    ["回して、あふれた分が入る文字", { ...text("あ".repeat(80), { x: 1700, y: 100, w: 100, h: 50 }), rot: 90 }, true],
+  ])("枠の中か：%s", (_, el, want) => expect(inFrame(el)).toBe(want));
   test("動きを切ったとき（dd-animate がないとき）、「出て消える」の部品は隠れない", () => {
     expect(MOTION_CSS).not.toMatch(/(^|[},\n])\.m-hold[^{]*\{[^}]*opacity:0/);
   });

@@ -8,6 +8,7 @@ import { MAX_TITLE_LENGTH } from "@/lib/deck/limits";
 
 const patchSchema = z.object({
   rev: z.number().int().min(0),
+  saveId: z.string().max(40).optional(),
   title: z.string().trim().min(1).max(MAX_TITLE_LENGTH).optional(),
   theme: themeSchema.optional(),
   slides: z.array(slideSchema).max(MAX_CANVAS_SLIDES),

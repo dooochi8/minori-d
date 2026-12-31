@@ -4,10 +4,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Brand } from "@/components/app/Shell";
 import { DocThumb, ThemeThumb } from "@/components/deck/SlideView";
 import { useTemplates } from "@/components/templates/useTemplates";
+import { slideHeading, slideName } from "@/lib/canvas/frame";
 import { ICONS, ICON_NAMES } from "@/lib/canvas/icons";
 import { shrinkImage } from "@/lib/canvas/image";
 import { buildSlide, icon, LAYOUT_KEYS, LAYOUTS, refit, shape, text, type LayoutKey } from "@/lib/canvas/layouts";
-import { elementSchema, MAX_CANVAS_SLIDES, MAX_ELEMENTS, newId, slideHeading, slideName, type El, type SlideDoc, type Theme } from "@/lib/canvas/schema";
+import { elementSchema, MAX_CANVAS_SLIDES, MAX_ELEMENTS, newId, type El, type SlideDoc, type Theme } from "@/lib/canvas/schema";
 import type { CanvasDeck } from "@/lib/canvas/store";
 import { ApiError, loadDeck } from "./deck-api";
 import { MotionPanel } from "./MotionPanel";
@@ -62,6 +63,10 @@ function EditorScreen({ deck }: { deck: CanvasDeck }) {
   const [selected, setSelected] = useState<string[]>([]);
   const [editing, setEditing] = useState<string | null>(null);
   const [tab, setTab] = useState<(typeof TABS)[number][0]>("part");
+  // 型は大きいので、「型」を初めて開いたときに読み、あとは持っておく
+  const [themesWanted, setThemesWanted] = useState(false);
+  const themes = useTemplates(themesWanted);
+  const [copying, setCopying] = useState(false);
   const [playing, setPlaying] = useState(0);
   const [dragging, setDragging] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -271,11 +276,13 @@ function EditorScreen({ deck }: { deck: CanvasDeck }) {
       {save.kind === "conflict" && (
         <div className={`notice warn ${styles.bar}`} role="alert">
           <span>この資料は、ほかの画面で直されました。上書きしないように、保存を止めています。</span>
-          <button type="button" className="btn small" onClick={async () => {
+          <button type="button" className="btn small" disabled={copying} onClick={async () => {
+            setCopying(true);
             try {
               window.location.assign(`/deck/${await saveAsCopy()}/edit`);
             } catch (e) {
               setMessage(e instanceof Error ? e.message : "別の資料として残せませんでした");
+              setCopying(false);
             }
           }}>この画面の直しを別の資料に残す</button>
           <button type="button" className="btn sub small" onClick={() => window.location.reload()}>新しいほうを開く</button>
@@ -389,7 +396,10 @@ function EditorScreen({ deck }: { deck: CanvasDeck }) {
         <aside className={styles.panel} aria-label="設定">
           <div className={`segmented ${styles.panelTabs}`} role="tablist">
             {TABS.map(([k, name]) => (
-              <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{name}</button>
+              <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => {
+                setTab(k);
+                if (k === "theme") setThemesWanted(true);
+              }}>{name}</button>
             ))}
           </div>
           {tab === "part" && <PartPanel doc={doc} theme={theme} selected={selected} onSlide={onSlide} />}
@@ -404,7 +414,7 @@ function EditorScreen({ deck }: { deck: CanvasDeck }) {
             />
           )}
           {tab === "theme" && (
-            <ThemePanel onPick={(theme) => commit((s) => ({ ...s, theme, slides: s.slides.map((d) => refit(d, theme)) }))} />
+            <ThemePanel choices={themes} onPick={(theme) => commit((s) => ({ ...s, theme, slides: s.slides.map((d) => refit(d, theme)) }))} />
           )}
         </aside>
       </div>
@@ -420,8 +430,7 @@ function EditorScreen({ deck }: { deck: CanvasDeck }) {
   );
 }
 
-function ThemePanel({ onPick }: { onPick: (theme: Theme) => void }) {
-  const { templates, error } = useTemplates(true);
+function ThemePanel({ choices: { templates, error }, onPick }: { choices: ReturnType<typeof useTemplates>; onPick: (theme: Theme) => void }) {
   return (
     <div className={styles.panelBody}>
       <p className={styles.tip}>押すと、この資料の色・書体・背景・見出しの場所が、まとめて替わります。</p>

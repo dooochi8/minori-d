@@ -2,9 +2,10 @@ import "server-only";
 import { asc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { canvasSlide, deck } from "@/lib/db/schema";
+import { slideName } from "./frame";
 import type { Slide } from "@/lib/deck/types";
 import { renderSlide } from "./render";
-import { slideName, slideSchema, themeSchema } from "./schema";
+import { slideSchema, themeSchema } from "./schema";
 import { DEFAULT_THEME } from "./themes";
 
 /**

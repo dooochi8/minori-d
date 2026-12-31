@@ -48,6 +48,14 @@ test("古い画面からの保存は断り、中身は変わらない", async ()
   expect((await read("me", id))!.title).toBe("先に保存");
 });
 
+test("同じ保存が 2 回届いても、1 回だけ書いて同じ版を返す", async () => {
+  const id = await make();
+  const patch = { rev: 0, saveId: "a", title: "1 回", slides: [] };
+  expect(await store.saveCanvasDeck("me", id, patch)).toEqual({ ok: true, rev: 1 });
+  expect(await store.saveCanvasDeck("me", id, patch)).toEqual({ ok: true, rev: 1 });
+  expect(await store.saveCanvasDeck("me", id, { ...patch, saveId: "b" })).toEqual({ ok: false, reason: "conflict" });
+});
+
 test("並びに知らないスライドがあれば、全部取り消す", async () => {
   const id = await make();
   const before = (await read("me", id))!;

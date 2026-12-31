@@ -5,7 +5,6 @@
  */
 import { z } from "zod";
 import { ICON_NAMES } from "./icons";
-import { SLIDE_HEIGHT, SLIDE_WIDTH } from "@/lib/deck/types";
 import { MOTION_KEYS } from "./motion";
 
 export const MAX_CANVAS_SLIDES = 100;
@@ -30,6 +29,8 @@ const id = z.string().regex(/^[A-Za-z0-9_-]{1,40}$/);
 const COORD = { min: -3000, max: 4000 };
 const MAX_SIZE = 4000;
 export const MAX_TEXT = 5000;
+/** 動き出すまでの待ち時間の上限（秒） */
+export const MAX_DELAY = 30;
 const coord = z.number().min(COORD.min).max(COORD.max);
 const size = z.number().min(0).max(MAX_SIZE);
 const flag = z.literal(true).optional();
@@ -37,7 +38,7 @@ const flag = z.literal(true).optional();
 export const animSchema = z.object({
   k: z.enum(MOTION_KEYS),
   /** スライドを開いてから動き出すまでの秒数 */
-  d: z.number().min(0).max(30),
+  d: z.number().min(0).max(MAX_DELAY),
   /** 長さの秒数 */
   t: z.number().min(0.1).max(15),
   /** move の出発点（いまの位置からのずれ） */
@@ -194,33 +195,6 @@ export function withinLimits(doc: SlideDoc): SlideDoc {
   });
   return changed ? { ...doc, els } : doc;
 }
-
-/**
- * スライドの枠の中に見える部品か。枠の外によけた下書きを、発表や共有の HTML・目次に出さないために使う。
- * 枠の外から動いてくる部品と、箱からあふれて枠に入る文字は、見えるものとして扱う。
- */
-export function inFrame(e: El): boolean {
-  if (e.an?.k === "move") return true;
-  let spill = 0;
-  if ("s" in e && "fs" in e && e.w > 0) {
-    const lines = e.s.split("\n").reduce((n, l) => n + Math.max(1, Math.ceil((l.length * e.fs) / e.w)), 0);
-    spill = Math.max(0, lines * e.fs * 1.6 - e.h);
-  }
-  const turn = e.rot ? Math.hypot(e.w, e.h + spill) : 0;
-  const padX = turn ? Math.max(0, (turn - e.w) / 2) : 0;
-  const padY = turn ? Math.max(spill, (turn - e.h) / 2) : spill;
-  return e.x + e.w + padX > 0 && e.x - padX < SLIDE_WIDTH && e.y + e.h + padY > 0 && e.y - padY < SLIDE_HEIGHT;
-}
-
-/** 目次に出す名前。見出しの部品 → いちばん大きい文字。文字がなければ空 */
-export function slideHeading(doc: SlideDoc): string {
-  const plain = (s: string) => s.replace(/\*\*/g, "").replace(/\s+/g, " ").trim().slice(0, 120);
-  const texts = doc.els.filter((e): e is ElOf<"text"> => e.t === "text" && plain(e.s) !== "" && inFrame(e));
-  const title = texts.find((e) => e.role === "title") ?? [...texts].sort((a, b) => b.fs - a.fs)[0];
-  return title ? plain(title.s) : "";
-}
-/** 名前のないスライドは、並びの番号で呼ぶ。番号は並べ替えで変わるので、保存せずに出すときに付ける */
-export const slideName = (heading: string, index: number) => heading || `ページ ${index}`;
 
 export function newId(prefix = "e"): string {
   const bytes = crypto.getRandomValues(new Uint8Array(6));

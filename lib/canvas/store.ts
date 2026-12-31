@@ -3,8 +3,9 @@ import { and, asc, desc, eq, inArray, isNull, notInArray, sql } from "drizzle-or
 import { db } from "@/lib/db";
 import { canvasSlide, deck, template } from "@/lib/db/schema";
 import { newDeckId } from "@/lib/deck/store";
+import { slideHeading } from "./frame";
 import { parseTheme } from "./read";
-import { MAX_CANVAS_SLIDES, newId, slideSchema, slideHeading, themeSchema, type SlideDoc, type Theme } from "./schema";
+import { MAX_CANVAS_SLIDES, newId, slideSchema, themeSchema, type SlideDoc, type Theme } from "./schema";
 import { BUILTIN_THEMES } from "./themes";
 
 /** 1 回に返すスライドの大きさ。1 枚の上限（2.5 MB）より大きく、Vercel の関数が返せる 4.5 MB より小さくする */
@@ -16,7 +17,7 @@ const PAGE_BYTES = 3 * 1024 * 1024;
  */
 
 /** 資料の名前・型・版。スライドは大きいことがあるので、別に読む */
-export type CanvasHead = { id: string; title: string; rev: number; theme: Theme };
+export type CanvasHead = { id: string; title: string; rev: number; saveId: string | null; theme: Theme };
 export type CanvasDeck = CanvasHead & { slides: SlideDoc[] };
 /** スライドの続き。rev は、読んだときの版。next があれば、そこから先が残っている */
 export type CanvasPage = { rev: number; slides: SlideDoc[]; next: number | null };
@@ -49,7 +50,7 @@ const editable = (ownerId: string, id: string) =>
 
 export async function getCanvasHead(ownerId: string, id: string): Promise<CanvasHead | null> {
   const [d] = await db
-    .select({ id: deck.id, title: deck.title, rev: deck.rev, theme: deck.theme })
+    .select({ id: deck.id, title: deck.title, rev: deck.rev, saveId: deck.saveId, theme: deck.theme })
     .from(deck)
     .where(editable(ownerId, id))
     .limit(1);
@@ -86,6 +87,8 @@ export async function getCanvasPage(ownerId: string, id: string, from: number, m
 
 export type SavePatch = {
   rev: number;
+  /** 保存ごとの id。返事が届かなかった画面が、自分の保存が届いていたかを確かめるのに使う */
+  saveId?: string;
   title?: string;
   theme?: Theme;
   /** 変わったスライドだけ */
@@ -111,6 +114,7 @@ export async function saveCanvasDeck(ownerId: string, id: string, patch: SavePat
         .update(deck)
         .set({
           rev: sql`${deck.rev} + 1`,
+          saveId: patch.saveId ?? null,
           updatedAt: new Date(),
           ...(patch.title !== undefined ? { title: patch.title } : {}),
           ...(patch.theme ? { theme: JSON.stringify(patch.theme) } : {}),
@@ -121,10 +125,12 @@ export async function saveCanvasDeck(ownerId: string, id: string, patch: SavePat
         .returning({ rev: deck.rev });
       if (!bumped) {
         const [exists] = await tx
-          .select({ id: deck.id })
+          .select({ rev: deck.rev, saveId: deck.saveId })
           .from(deck)
           .where(editable(ownerId, id))
           .limit(1);
+        // 同じ保存が 2 回届いた（通信の途中で送り直された）ときは、1 回目の結果を返す
+        if (exists && patch.saveId && exists.saveId === patch.saveId) return exists.rev;
         throw new Abort(exists ? "conflict" : "not-found");
       }
 
