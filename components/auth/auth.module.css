@@ -3,22 +3,25 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--canvas);
+  background: transparent;
 }
 .card {
-  width: 360px;
+  width: min(400px, calc(100% - 32px));
   padding: 36px 32px;
-  border-radius: 12px;
+  border-radius: var(--radius-card);
   background: var(--surface);
-  box-shadow: 0 2px 16px rgb(0 0 0 / 0.08);
+  box-shadow: var(--shadow-raised);
   display: flex;
   flex-direction: column;
   gap: 16px;
+  justify-items: start;
 }
 .brand {
   margin: 0;
-  font-size: 24px;
-  color: var(--accent);
+  font-size: 28px;
+  color: var(--ink);
+  font-family: var(--font-latin);
+  font-weight: 700;
 }
 .lead {
   margin: 0;
@@ -26,23 +29,25 @@
   font-size: 14px;
 }
 .google {
-  height: 44px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--surface);
+  height: 48px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
   font: inherit;
   font-weight: 700;
   cursor: pointer;
+  color: var(--on-accent);
+  box-shadow: var(--shadow-button);
 }
 .google:hover {
-  background: var(--hover);
+  background: var(--accent-hover);
 }
 .error {
   margin: 0;
   padding: 10px 12px;
-  border-radius: 6px;
-  background: #fdecec;
-  color: #a12626;
+  border-radius: var(--radius-small);
+  background: var(--err-bg);
+  color: var(--err-ink);
   font-size: 14px;
 }
 
@@ -50,8 +55,8 @@
   position: relative;
 }
 .avatar {
-  width: 32px;
-  height: 32px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
   border: 0;
   background: var(--accent);
@@ -63,14 +68,14 @@
 .popover {
   position: absolute;
   right: 0;
-  top: 40px;
-  z-index: 10;
+  top: 48px;
+  z-index: 40;
   min-width: 240px;
   padding: 8px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  border: 0;
+  border-radius: var(--radius-control);
   background: var(--surface);
-  box-shadow: 0 4px 16px rgb(0 0 0 / 0.12);
+  box-shadow: var(--shadow-raised);
 }
 .who {
   margin: 0;
@@ -89,7 +94,7 @@
   margin-top: 4px;
   padding: 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-small);
   background: none;
   font: inherit;
   font-size: 14px;

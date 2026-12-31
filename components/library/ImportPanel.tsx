@@ -1,18 +1,18 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { MAX_FILE_BYTES } from "@/lib/deck/limits";
 import styles from "./library.module.css";
 
 /** HTML の資料を取り込む（ファイルを選ぶか、貼り付ける） */
 export function ImportPanel() {
-  const [open, setOpen] = useState(false);
   const [html, setHtml] = useState("");
-  const [fileName, setFileName] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [errors, setErrors] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const [fileName, setFileName] = useState<string | null>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
   const router = useRouter();
 
   const onFile = async (file: File | undefined) => {
@@ -43,6 +43,7 @@ export function ImportPanel() {
       });
       const data = await res.json().catch(() => ({}));
       if (res.status === 201 && data.id) {
+        dialog.current?.close();
         router.push(`/deck/${data.id}`);
         router.refresh();
         return;
@@ -55,64 +56,67 @@ export function ImportPanel() {
     }
   };
 
-  if (!open) {
-    return (
-      <button type="button" className={styles.primary} onClick={() => setOpen(true)}>
+  return (
+    <>
+      <button type="button" className="btn sub" onClick={() => dialog.current?.showModal()}>
         HTML を取り込む
       </button>
-    );
-  }
-
-  return (
-    <div className={styles.importPanel} role="dialog" aria-label="HTML を取り込む">
-      <div className={styles.importHead}>
-        <strong>HTML を取り込む</strong>
-        <button type="button" className={styles.linkButton} onClick={() => setOpen(false)}>
-          閉じる
-        </button>
-      </div>
-      <p className={styles.help}>
-        section.dd-page を並べた HTML の断片を、ファイルで選ぶか下に貼り付けます。1 MiB・20 枚まで。
-      </p>
-      <input
-        type="file"
-        accept=".html,.htm,text/html"
-        onChange={(e) => {
-          void onFile(e.target.files?.[0]);
-          // 直した同じファイルをもう一度選べるように、空に戻す
-          e.target.value = "";
-        }}
-        data-testid="import-file"
-      />
-      {fileName && <p className={styles.help}>選んだファイル：{fileName}</p>}
-      <textarea
-        className={styles.textarea}
-        value={html}
-        onChange={(e) => {
-          setHtml(e.target.value);
-          setFileName(null);
-        }}
-        placeholder={'<section class="dd-page">…</section>'}
-        rows={8}
-        data-testid="import-html"
-      />
-      <input
-        className={styles.input}
-        value={title}
-        onChange={(e) => setTitle(e.target.value)}
-        placeholder="資料名（空なら 1 枚目の目次の名前）"
-        data-testid="import-title"
-      />
-      {errors.length > 0 && (
-        <ul className={styles.errors} role="alert" data-testid="import-errors">
-          {errors.map((e, i) => (
-            <li key={i}>{e}</li>
-          ))}
-        </ul>
-      )}
-      <button type="button" className={styles.primary} onClick={submit} disabled={busy || !html.trim()}>
-        {busy ? "取り込んでいます…" : "取り込む"}
-      </button>
-    </div>
+      <dialog ref={dialog} className="sheet" style={{ width: "min(40rem, calc(100% - 2rem))" }} aria-label="HTML を取り込む">
+        <div className={styles.sheetHead}>
+          <h2>HTML を取り込む</h2>
+          <button type="button" className="btn quiet small" onClick={() => dialog.current?.close()}>
+            閉じる
+          </button>
+        </div>
+        <div className={styles.form}>
+          <p className={styles.help}>
+            section.dd-page を並べた HTML を、ファイルで選ぶか下に貼り付けます。1 MiB・20 枚まで。
+          </p>
+          <input
+            type="file"
+            accept=".html,.htm,text/html"
+            onChange={(e) => {
+              void onFile(e.target.files?.[0]);
+              // 直した同じファイルをもう一度選べるように、空に戻す
+              e.target.value = "";
+            }}
+            data-testid="import-file"
+          />
+          {fileName && <p className={styles.help}>選んだファイル：{fileName}</p>}
+          <textarea
+            className={`field ${styles.code}`}
+            value={html}
+            onChange={(e) => {
+              setHtml(e.target.value);
+              setFileName(null);
+            }}
+            placeholder={'<section class="dd-page">…</section>'}
+            aria-label="HTML"
+            rows={8}
+            data-testid="import-html"
+          />
+          <input
+            className="field"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="資料名（空なら 1 枚目の目次の名前）"
+            aria-label="資料名"
+            data-testid="import-title"
+          />
+          {errors.length > 0 && (
+            <ul className={styles.errors} role="alert" data-testid="import-errors">
+              {errors.map((e, i) => (
+                <li key={i}>{e}</li>
+              ))}
+            </ul>
+          )}
+          <div className={styles.right}>
+            <button type="button" className="btn" onClick={submit} disabled={busy || !html.trim()}>
+              {busy ? "取り込んでいます…" : "取り込む"}
+            </button>
+          </div>
+        </div>
+      </dialog>
+    </>
   );
 }

@@ -49,5 +49,8 @@ next-env.d.ts
 *.db-wal
 *.db-shm
 
+# PDF を読むための辞書（scripts/copy-pdfjs.mjs が node_modules から写す）
+/public/pdfjs/
+
 # 検証の証跡
 /.artifacts/

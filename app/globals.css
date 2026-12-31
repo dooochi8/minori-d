@@ -1,12 +1,54 @@
+/*
+ * 色・角丸・影・書体は minori v2（apps/client/app/tokens.css の「日だまり」）と同じ値。
+ * minori v2 の側が変わったら、ここの値だけを合わせる。
+ */
 :root {
-  --ink: #1f2430;
-  --ink-soft: #5b6272;
-  --accent: #2f6fdb;
-  --accent-soft: #e8f0fd;
-  --line: #dde2ea;
+  --bg: #fff3e6;
+  --bg-glow: #ffe2c6;
   --surface: #ffffff;
-  --canvas: #eef1f5;
-  --hover: #f3f5f9;
+  --surface-soft: #fbe7d4;
+  --ink: #3b2a20;
+  --ink-soft: #74604f;
+  --line: #f1dcc6;
+  --control-line: #947560;
+  --accent: #a65c3a;
+  --accent-hover: #915033;
+  --accent-active: #894c30;
+  --accent-ink: #894c30;
+  --accent-soft: #ffe3cc;
+  --accent-glow: #ffc79a;
+  --on-accent: #ffffff;
+  --ok-ink: #335a24;
+  --ok-bg: #e2efd9;
+  --warn-ink: #6e4e05;
+  --warn-bg: #fff0c2;
+  --err-ink: #93311a;
+  --err-bg: #ffdcd2;
+  --input-bg: #fffaf4;
+  --nav-bg: #3b2a20;
+  --nav-ink: #f1dcc6;
+  --nav-pill: #ffe3cc;
+  --scrim: rgb(59 42 32 / 40%);
+  --canvas: #fbe7d4;
+  --hover: #fff3e6;
+
+  --font-body: "Noto Sans JP", "Hiragino Sans", "Yu Gothic", "Meiryo", sans-serif;
+  --font-heading: "Zen Kaku Gothic New", var(--font-body);
+  --font-latin: "Outfit Variable", "Arial", "Helvetica Neue", sans-serif;
+
+  --radius-card: 1.75rem;
+  --radius-control: 1.125rem;
+  --radius-small: 0.75rem;
+  --radius-pill: 999px;
+  --shadow-card: 0 1px 2px rgb(59 42 32 / 6%), 0 0.375rem 1rem rgb(59 42 32 / 6%);
+  --shadow-raised: 0 2px 6px rgb(59 42 32 / 8%), 0 1rem 2.5rem rgb(59 42 32 / 12%);
+  --shadow-button: 0 1px 2px rgb(59 42 32 / 14%);
+  --shadow-nav: 0 2px 6px rgb(59 42 32 / 14%), 0 0.75rem 1.75rem rgb(59 42 32 / 18%);
+  --ring: 0 0 0 0.22rem color-mix(in srgb, var(--accent) 24%, transparent);
+  --fast: 100ms;
+  --base: 200ms;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  color-scheme: light;
 }
 
 *,
@@ -24,7 +66,128 @@ body {
 
 body {
   color: var(--ink);
-  background: var(--canvas);
-  font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic", "Meiryo", system-ui, sans-serif;
+  background: radial-gradient(120% 60% at 100% 0%, var(--bg-glow) 0%, transparent 60%) fixed, var(--bg);
+  font-family: var(--font-body);
   -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-heading);
+  font-weight: 900;
+  letter-spacing: 0.01em;
+  line-break: strict;
+  word-break: auto-phrase;
+  text-wrap: balance;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+:where(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 0.18rem solid var(--ink);
+  outline-offset: 0.12rem;
+}
+
+/* ---- どの画面でも使う部品 ---- */
+.btn {
+  min-height: 2.75rem;
+  padding: 0.5rem 1.25rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border: 0;
+  border-radius: var(--radius-pill);
+  color: var(--on-accent);
+  background: var(--accent);
+  box-shadow: var(--shadow-button);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--fast) var(--ease-out), transform var(--fast) var(--ease-out);
+}
+.btn:hover:not(:disabled) { background: var(--accent-hover); }
+.btn:active:not(:disabled) { background: var(--accent-active); transform: scale(0.97); }
+.btn:disabled { cursor: not-allowed; color: #5e4e43; background: #f1e4d8; box-shadow: none; outline: 1px dashed #8c7766; outline-offset: -1px; }
+.btn.sub { color: var(--accent-ink); background: var(--surface); box-shadow: inset 0 0 0 1px var(--control-line); }
+.btn.sub:hover:not(:disabled) { background: var(--surface-soft); }
+.btn.quiet { color: var(--accent-ink); background: transparent; box-shadow: none; }
+.btn.quiet:hover:not(:disabled) { background: var(--accent-soft); }
+.btn.small { min-height: 2.125rem; padding: 0.25rem 0.875rem; font-size: 0.8125rem; }
+
+.field {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.875rem;
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius-control);
+  background: var(--input-bg);
+  font-size: 1rem;
+}
+textarea.field { min-height: 6rem; line-height: 1.6; resize: vertical; }
+.field:focus { outline: none; border-color: var(--ink); box-shadow: var(--ring); }
+
+.segmented {
+  padding: 0.25rem;
+  display: inline-grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  border-radius: var(--radius-pill);
+  background: var(--surface-soft);
+}
+.segmented > :is(button, a) {
+  min-height: 2.25rem;
+  padding: 0.25rem 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--radius-pill);
+  color: var(--ink-soft);
+  background: transparent;
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.segmented > :is([aria-pressed="true"], [aria-current="page"], [aria-selected="true"]) {
+  color: var(--ink);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+
+.notice { margin: 0; padding: 0.875rem 1rem; border-radius: var(--radius-control); font-size: 0.875rem; line-height: 1.7; }
+.notice.error { color: var(--err-ink); background: var(--err-bg); }
+.notice.warn { color: var(--warn-ink); background: var(--warn-bg); }
+.notice.ok { color: var(--ok-ink); background: var(--ok-bg); }
+
+dialog.sheet {
+  width: min(60rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: 1.75rem;
+  border: 0;
+  border-radius: var(--radius-card);
+  color: var(--ink);
+  background: var(--surface);
+  box-shadow: var(--shadow-raised);
+}
+dialog.sheet::backdrop { background: var(--scrim); }
+dialog.sheet[open] { animation: sheet-in var(--base) var(--ease-out); }
+@keyframes sheet-in { from { opacity: 0; transform: translateY(0.75rem) scale(0.97); } }
+
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+
+@media (prefers-reduced-motion: reduce) {
+  dialog.sheet[open] { animation: none; }
+  *, *::before, *::after { transition-duration: 0s !important; }
 }

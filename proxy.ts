@@ -36,5 +36,5 @@ export async function proxy(request: NextRequest) {
 export const config = {
   // ログインなしで通すもの：ログイン画面、/api（Better Auth の /api/auth/* と、各 API は自分で確かめる）、静的なファイル。
   // 共有のページ（/s/…）は上でトークンを確かめる
-  matcher: ["/((?!api/|login|_next/static|_next/image|favicon.ico|robots.txt).*)"],
+  matcher: ["/((?!api/|login|_next/static|_next/image|favicon.ico|icon.svg|brand/|robots.txt).*)"],
 };

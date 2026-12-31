@@ -1,7 +1,8 @@
 import "server-only";
-import { and, asc, desc, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { deck, shareLink, slide } from "@/lib/db/schema";
+import { readOutline, readSlide, type DeckKind } from "./content";
 import { SAMPLE_DECK_ID, loadSampleDeck } from "./sample";
 import type { Slide } from "./types";
 
@@ -13,13 +14,14 @@ import type { Slide } from "./types";
 export type DeckSummary = {
   id: string;
   title: string;
+  kind: DeckKind;
   slideCount: number;
   updatedAt: Date;
   archivedAt: Date | null;
 };
 export type DeckOutline = DeckSummary & { slides: { index: number; title: string }[] };
 
-function newDeckId(now = new Date()): string {
+export function newDeckId(now = new Date()): string {
   const japan = new Date(now.getTime() + 9 * 60 * 60 * 1000);
   const ymd = japan.toISOString().slice(0, 10).replace(/-/g, "");
   const alphabet = "abcdefghijkmnpqrstuvwxyz23456789";
@@ -61,6 +63,7 @@ export async function listDecks(ownerId: string, archived: boolean): Promise<Dec
     .select({
       id: deck.id,
       title: deck.title,
+      kind: deck.kind,
       slideCount: deck.slideCount,
       updatedAt: deck.updatedAt,
       archivedAt: deck.archivedAt,
@@ -76,6 +79,7 @@ export async function getDeckOutline(ownerId: string, id: string): Promise<DeckO
     return {
       id: s.id,
       title: s.title,
+      kind: "html",
       slideCount: s.slides.length,
       updatedAt: new Date(0),
       archivedAt: null,
@@ -83,23 +87,26 @@ export async function getDeckOutline(ownerId: string, id: string): Promise<DeckO
     };
   }
   const [d] = await db
-    .select()
+    .select({
+      id: deck.id,
+      title: deck.title,
+      kind: deck.kind,
+      slideCount: deck.slideCount,
+      updatedAt: deck.updatedAt,
+      archivedAt: deck.archivedAt,
+    })
     .from(deck)
     .where(and(eq(deck.id, id), eq(deck.ownerId, ownerId)))
     .limit(1);
   if (!d) return null;
-  const rows = await db
-    .select({ index: slide.position, title: slide.title })
-    .from(slide)
-    .where(eq(slide.deckId, id))
-    .orderBy(asc(slide.position));
   return {
     id: d.id,
     title: d.title,
+    kind: d.kind,
     slideCount: d.slideCount,
     updatedAt: d.updatedAt,
     archivedAt: d.archivedAt,
-    slides: rows,
+    slides: await readOutline(id, d.kind),
   };
 }
 
@@ -109,13 +116,12 @@ export async function getSlide(ownerId: string, id: string, index: number): Prom
     const s = (await loadSampleDeck()).slides[index - 1];
     return s ? { index: s.index, title: s.title, html: s.html, notes: s.notes } : null;
   }
-  const [row] = await db
-    .select({ index: slide.position, title: slide.title, html: slide.html, notes: slide.notes })
-    .from(slide)
-    .innerJoin(deck, eq(deck.id, slide.deckId))
-    .where(and(eq(slide.deckId, id), eq(slide.position, index), eq(deck.ownerId, ownerId)))
+  const [d] = await db
+    .select({ kind: deck.kind })
+    .from(deck)
+    .where(and(eq(deck.id, id), eq(deck.ownerId, ownerId)))
     .limit(1);
-  return row ?? null;
+  return d ? readSlide(id, d.kind, index) : null;
 }
 
 /**
