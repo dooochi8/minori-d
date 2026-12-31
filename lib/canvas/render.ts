@@ -2,8 +2,9 @@
  * 1 枚の JSON を HTML にする。編集画面・ビューア・発表・共有のどれも、必ずこの関数で描く（見た目がずれないように）。
  * 文字は全部エスケープし、色・書体・画像は schema.ts で形を確かめたものだけが入る。
  */
+import { CANVAS_OPEN } from "./css";
 import { ICONS } from "./icons";
-import { COLOR_TOKENS, type Color, type El, type ElOf, type SlideDoc, type Theme } from "./schema";
+import { COLOR_TOKENS, inFrame, type Color, type El, type ElOf, type SlideDoc, type Theme } from "./schema";
 
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -13,7 +14,7 @@ export const cssColor = (c: Color) => (c.startsWith("#") ? c : `var(--t-${c})`);
 const FALLBACK = `'Hiragino Sans','Hiragino Kaku Gothic ProN','Noto Sans JP','Yu Gothic',Meiryo,system-ui,sans-serif`;
 const FALLBACK_SERIF = `'Hiragino Mincho ProN','Yu Mincho','Noto Serif JP',serif`;
 const isSerif = (name: string) => /明朝|mincho|serif|times|georgia|garamond/i.test(name) && !/sans/i.test(name);
-const fontStack = (name: string) => `'${name.replace(/['"\\]/g, "")}',${isSerif(name) ? FALLBACK_SERIF : FALLBACK}`;
+export const fontStack = (name: string) => `'${name.replace(/['"\\]/g, "")}',${isSerif(name) ? FALLBACK_SERIF : FALLBACK}`;
 
 /** 型の色と書体を、スライドの section に付ける CSS の変数にする */
 export function themeVars(theme: Theme): string {
@@ -109,13 +110,21 @@ function textInner(el: ElOf<"text"> | ElOf<"shape">): string {
   return `<div>${one(el.s)}</div>`;
 }
 
-function textClass(el: ElOf<"text"> | ElOf<"shape">, fallbackVa: string): string {
+/** 書いていないときの、そろえと行の高さ。編集画面の入力欄も、これに合わせる */
+export const textLayout = (el: ElOf<"text"> | ElOf<"shape">) => ({
+  va: el.va ?? (el.t === "shape" ? "middle" : "top"),
+  al: el.al ?? (el.t === "shape" ? "center" : "left"),
+  big: el.fs >= 32,
+});
+
+function textClass(el: ElOf<"text"> | ElOf<"shape">): string {
+  const { va, al, big } = textLayout(el);
   return [
     "tx",
-    el.va ?? fallbackVa,
-    el.al ?? (el.t === "shape" ? "center" : "left"),
+    va,
+    al,
     el.b ? "bold" : "",
-    el.fs >= 32 ? "big" : "",
+    big ? "big" : "",
     el.font === "heading" ? "heading" : "",
   ].join(" ");
 }
@@ -180,7 +189,7 @@ function chart(el: ElOf<"chart">): string {
 function body(el: El): [string, string, string] {
   switch (el.t) {
     case "text":
-      return [textClass(el, "top"), `font-size:${num(el.fs)}px;color:${cssColor(el.c)}`, el.s ? textInner(el) : ""];
+      return [textClass(el), `font-size:${num(el.fs)}px;color:${cssColor(el.c)}`, el.s ? textInner(el) : ""];
     case "shape": {
       const radius = el.shape === "ellipse" ? "50%" : `${num(el.r ?? 0)}px`;
       const style = [
@@ -191,7 +200,7 @@ function body(el: El): [string, string, string] {
         el.stroke ? `border:2px solid ${cssColor(el.stroke)}` : "",
       ];
       const light = !el.fill || ["surface", "soft", "bg"].includes(el.fill);
-      const cls = `${textClass(el, "middle")} shape ${el.shape} ${el.s ? "said" : ""} ${el.sh ? "shadow" : ""} ${light ? "" : "onfill"}`;
+      const cls = `${textClass(el)} shape ${el.shape} ${el.s ? "said" : ""} ${el.sh ? "shadow" : ""} ${light ? "" : "onfill"}`;
       return [cls, style.filter(Boolean).join(";"), el.s ? textInner(el) : ""];
     }
     case "image":
@@ -245,7 +254,7 @@ export function renderElement(el: El, spot: SpotRange | null = null): string {
   return `<div class="el" data-id="${esc(el.id)}" style="${outer.filter(Boolean).join(";")}"><div class="${`${cls}${motionCls}`.replace(/\s+/g, " ").trim()}"${inner ? ` style="${inner}"` : ""}>${html}</div></div>`;
 }
 
-export function renderSlide(doc: SlideDoc, theme: Theme, page?: number): string {
+export function renderSlide(doc: SlideDoc, theme: Theme, page?: number, { editing = false } = {}): string {
   const master = theme.masters[doc.master];
   const spots = doc.els.flatMap((e) => (e.an?.k === "spot" ? [e.an] : []));
   const spot = spots.length
@@ -260,7 +269,7 @@ export function renderSlide(doc: SlideDoc, theme: Theme, page?: number): string 
     const l = theme.logo;
     parts.push(renderElement({ id: "deco_logo", t: "image", src: l.src, x: l.x, y: l.y, w: l.w, h: l.h, fit: "contain" }));
   }
-  parts.push(...doc.els.map((e) => renderElement(e, spot)));
+  parts.push(...doc.els.filter((e) => editing || inFrame(e)).map((e) => renderElement(e, spot)));
   if (master.page && page) parts.push(`<div class="no">${page}</div>`);
-  return `<section class="cv" style="${themeVars(theme)};background:${cssColor(doc.bg ?? master.bg)}">${parts.join("")}</section>`;
+  return `${CANVAS_OPEN} style="${themeVars(theme)};background:${cssColor(doc.bg ?? master.bg)}">${parts.join("")}</section>`;
 }

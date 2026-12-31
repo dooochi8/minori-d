@@ -87,6 +87,8 @@ function ownKind(e: El, unit: Unit): MotionKey | null {
   return null;
 }
 
+/** 待ち時間の上限（schema.ts の animSchema と同じ） */
+const MAX_DELAY = 30;
 const round = (n: number) => Math.round(n * 100) / 100;
 
 export function autoAnimate(doc: SlideDoc, style: AutoStyle = "flow"): SlideDoc {
@@ -111,7 +113,16 @@ export function autoAnimate(doc: SlideDoc, style: AutoStyle = "flow"): SlideDoc 
     });
     at += gap * (row.length - 1) + (style === "flow" ? length * 0.6 : length * 0.8) + extra * 0.5;
   }
-  return { ...doc, els: doc.els.map((e) => ({ ...e, an: next.get(e.id) })) };
+  // 部品が多くて待ち時間の上限を超えるときは、順番を保ったまま全体を縮める
+  const last = Math.max(0, ...[...next.values()].map((a) => a.d));
+  const f = last > MAX_DELAY ? MAX_DELAY / last : 1;
+  return {
+    ...doc,
+    els: doc.els.map((e) => {
+      const an = next.get(e.id);
+      return { ...e, an: an && { ...an, d: Math.min(round(an.d * f), MAX_DELAY) } };
+    }),
+  };
 }
 
 export function clearAnimations(doc: SlideDoc): SlideDoc {

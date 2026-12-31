@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CANVAS_CSS } from "@/lib/canvas/css";
-import { renderSlide } from "@/lib/canvas/render";
-import type { Color, El, SlideDoc, Theme } from "@/lib/canvas/schema";
+import { motionEnd } from "@/lib/canvas/motion";
+import { fontStack, renderSlide, textLayout } from "@/lib/canvas/render";
+import { MAX_TEXT, type Color, type El, type SlideDoc, type Theme } from "@/lib/canvas/schema";
 import { SLIDE_HEIGHT, SLIDE_WIDTH } from "@/lib/deck/types";
 import { useFitScale } from "@/components/deck/hooks";
 import styles from "./editor.module.css";
@@ -58,9 +59,11 @@ export function Stage({ doc, theme, page, selected, onSelect, onRects, editing, 
   const [live, setLive] = useState<Map<string, Rect> | null>(null);
   const [guides, setGuides] = useState<{ x: number | null; y: number | null }>({ x: null, y: null });
   const [marquee, setMarquee] = useState<Rect | null>(null);
-  const html = useMemo(() => renderSlide(doc, theme, page), [doc, theme, page]);
+  const html = useMemo(() => renderSlide(doc, theme, page, { editing: true }), [doc, theme, page]);
 
-  // 編集画面でも、発表と同じ関数・同じ CSS で描く。アプリの CSS と混ざらないように shadow DOM に入れる
+  // 編集画面でも、発表と同じ関数・同じ CSS で描く。アプリの CSS と混ざらないように shadow DOM に入れる。
+  // 要件（6 章）は HTML を iframe だけで描くとしているが、ここは取り込んだ HTML ではなく、形を確かめた JSON から
+  // renderSlide がエスケープして組んだものだけなので、部品をじかに動かすために例外にする
   useLayoutEffect(() => {
     const host = hostRef.current;
     if (!host) return;
@@ -101,7 +104,7 @@ export function Stage({ doc, theme, page, selected, onSelect, onRects, editing, 
   // 再生は、いちばん遅い動きが終わったら止める
   useEffect(() => {
     if (!playing) return;
-    const end = Math.max(0, ...doc.els.map((e) => (e.an ? e.an.d + e.an.t + (["float", "pulse", "swing", "shake", "ken"].includes(e.an.k) ? 6 : 0) : 0)));
+    const end = Math.max(0, ...doc.els.map((e) => (e.an ? motionEnd(e.an) : 0)));
     const id = window.setTimeout(onStop, end * 1000 + 700);
     return () => window.clearTimeout(id);
   }, [playing, doc, onStop]);
@@ -331,7 +334,7 @@ function TextEditor({ el, theme, scale, onText, onDone }: { el: TextEl; theme: T
     ref.current?.focus();
     ref.current?.select();
   }, []);
-  const va = el.va ?? (el.t === "shape" ? "middle" : "top");
+  const { va, al, big } = textLayout(el);
   const isList = el.t === "text" && el.list;
   return (
     <div
@@ -350,6 +353,7 @@ function TextEditor({ el, theme, scale, onText, onDone }: { el: TextEl; theme: T
       <textarea
         ref={ref}
         value={el.s}
+        maxLength={MAX_TEXT}
         aria-label="文字を直す"
         rows={1}
         onChange={(e) => onText(el.id, e.target.value)}
@@ -359,11 +363,11 @@ function TextEditor({ el, theme, scale, onText, onDone }: { el: TextEl; theme: T
         }}
         style={{
           fontSize: el.fs * scale,
-          lineHeight: el.fs >= 32 ? 1.3 : 1.5,
+          lineHeight: big ? 1.3 : 1.5,
           fontWeight: el.b ? 700 : 400,
-          fontFamily: `'${theme.fonts[el.font ?? "body"]}', 'Hiragino Sans', 'Noto Sans JP', 'Yu Gothic', sans-serif`,
+          fontFamily: fontStack(theme.fonts[el.font ?? "body"]),
           color: themeColor(theme, el.c),
-          textAlign: el.al ?? (el.t === "shape" ? "center" : "left"),
+          textAlign: al,
           paddingLeft: isList ? "1.15em" : 0,
         }}
       />

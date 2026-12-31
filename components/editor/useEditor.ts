@@ -1,70 +1,23 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { El, SlideDoc, Theme } from "@/lib/canvas/schema";
+import { withinLimits, type El, type SlideDoc } from "@/lib/canvas/schema";
 import type { CanvasDeck } from "@/lib/canvas/store";
-
-export type Snapshot = { title: string; theme: Theme; slides: SlideDoc[] };
-export type SaveState =
-  | { kind: "saved" }
-  | { kind: "dirty" }
-  | { kind: "saving" }
-  /** 通信などの失敗。もう一度保存できる */
-  | { kind: "failed"; message: string }
-  /** ほかの画面で直された。上書きはしない */
-  | { kind: "conflict" };
+import { Saver, type SaveState, type Snapshot } from "./saver";
 
 type State = { now: Snapshot; past: Snapshot[]; future: Snapshot[] };
 
 const HISTORY = 100;
 const SAVE_DELAY = 800;
-const CHUNK_CHARS = 1_200_000;
-
-class SaveError extends Error {
-  constructor(message: string, readonly status: number) {
-    super(message);
-  }
-}
-
-async function put(id: string, body: unknown): Promise<number> {
-  const res = await fetch(`/api/canvas/${id}`, {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new SaveError(data.error ?? "保存できませんでした", res.status);
-  return data.rev;
-}
-
-/** 変わったスライドを、1 回に送れる大きさに分ける */
-function chunk(slides: SlideDoc[]): SlideDoc[][] {
-  const chunks: SlideDoc[][] = [[]];
-  let size = 0;
-  for (const s of slides) {
-    const n = JSON.stringify(s).length;
-    if (size + n > CHUNK_CHARS && chunks.at(-1)!.length) {
-      chunks.push([]);
-      size = 0;
-    }
-    chunks.at(-1)!.push(s);
-    size += n;
-  }
-  return chunks;
-}
 
 /** 資料の状態・元に戻す・自動保存 */
 export function useEditor(deck: CanvasDeck) {
-  const initial: Snapshot = { title: deck.title, theme: deck.theme, slides: deck.slides };
+  const [initial] = useState<Snapshot>(() => ({ title: deck.title, theme: deck.theme, slides: deck.slides }));
   const [state, setState] = useState<State>({ now: initial, past: [], future: [] });
-  const [save, setSave] = useState<SaveState>({ kind: "saved" });
-  /** 保存し終えた中身。画面の中身と違う間は「保存していない」と出す */
-  const [savedNow, setSavedNow] = useState(initial);
+  /** saved は、サーバーにあるはずの中身。画面の中身と違う間は「保存していない」と出す */
+  const [status, setStatus] = useState<{ save: SaveState; saved: Snapshot }>({ save: { kind: "saved" }, saved: initial });
+  const [saver] = useState(() => new Saver(deck.id, initial, deck.rev, (save, saved) => setStatus({ save, saved })));
   const latest = useRef(initial);
-  const saved = useRef(initial);
-  const rev = useRef(deck.rev);
-  const running = useRef<Promise<void> | null>(null);
-  const stopped = useRef(false);
   const merge = useRef<{ key: string; at: number } | null>(null);
 
   useEffect(() => {
@@ -92,80 +45,27 @@ export function useEditor(deck: CanvasDeck) {
     setState((s) => (s.future.length ? { now: s.future[0], past: [...s.past, s.now], future: s.future.slice(1) } : s));
   }, []);
 
-  const flush = useCallback(async (): Promise<boolean> => {
-    while (running.current) await running.current;
-    if (stopped.current) return false;
-    const target = latest.current;
-    const base = saved.current;
-    if (target === base) return true;
-    const before = new Map(base.slides.map((s) => [s.id, s]));
-    const changed = target.slides.filter((s) => before.get(s.id) !== s);
-    const work = (async () => {
-      setSave({ kind: "saving" });
-      try {
-        // 型は画像を含んで大きいことがあるので、スライドとは別に送る
-        if (target.theme !== base.theme) rev.current = await put(deck.id, { rev: rev.current, theme: target.theme, slides: [] });
-        const chunks = chunk(changed);
-        for (const [i, slides] of chunks.entries()) {
-          const last = i === chunks.length - 1;
-          rev.current = await put(deck.id, {
-            rev: rev.current,
-            slides,
-            ...(last ? { order: target.slides.map((s) => s.id), title: target.title.trim() || "無題の資料" } : {}),
-          });
-        }
-        saved.current = target;
-        setSavedNow(target);
-        setSave({ kind: "saved" });
-      } catch (e) {
-        if (e instanceof SaveError && e.status === 409) {
-          stopped.current = true;
-          setSave({ kind: "conflict" });
-        } else {
-          const known = e instanceof SaveError && e.status < 500;
-          setSave({ kind: "failed", message: known ? e.message : "通信に失敗しました。" });
-        }
-      }
-    })();
-    running.current = work;
-    await work;
-    running.current = null;
-    return saved.current === target;
-  }, [deck.id]);
+  const flush = useCallback(() => saver.flush(() => latest.current), [saver]);
 
+  // 中身が変わったときと、保存が進んだとき（保存の間に元に戻した分が残っているかもしれない）に、保存を予約する。
+  // 失敗して何も進まなかったときは予約しないので、同じ失敗を繰り返さない
   useEffect(() => {
-    if (state.now === saved.current || stopped.current) return;
+    if (saver.stopped) return;
     const id = window.setTimeout(() => void flush(), SAVE_DELAY);
     return () => window.clearTimeout(id);
-  }, [state.now, flush]);
+  }, [state.now, status.saved, flush, saver]);
 
   // 保存できていない直しがあるまま閉じようとしたら、ブラウザの確認を出す
   useEffect(() => {
     const onUnload = (e: BeforeUnloadEvent) => {
-      if (latest.current !== saved.current) e.preventDefault();
+      if (saver.needsSave(latest.current)) e.preventDefault();
     };
     window.addEventListener("beforeunload", onUnload);
     return () => window.removeEventListener("beforeunload", onUnload);
-  }, []);
+  }, [saver]);
 
   /** 食い違ったとき：この画面の中身を、別の資料として残す */
-  const saveAsCopy = useCallback(async (): Promise<string> => {
-    const res = await fetch("/api/canvas", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ title: `${latest.current.title}（この画面の直し）`.slice(0, 200), templateId: "builtin-minori", layouts: ["blank"] }),
-    });
-    const { id } = await res.json();
-    if (!res.ok) throw new Error("別の資料として残せませんでした");
-    const target = latest.current;
-    let r = await put(id, { rev: 0, theme: target.theme, slides: [] });
-    const chunks = chunk(target.slides);
-    for (const [i, slides] of chunks.entries()) {
-      r = await put(id, { rev: r, slides, ...(i === chunks.length - 1 ? { order: target.slides.map((s) => s.id) } : {}) });
-    }
-    saved.current = target;
-    return id;
-  }, []);
+  const saveAsCopy = useCallback(() => saver.saveAsCopy(latest.current), [saver]);
 
   return {
     ...state.now,
@@ -174,7 +74,7 @@ export function useEditor(deck: CanvasDeck) {
     commit,
     undo,
     redo,
-    save: save.kind === "saved" && state.now !== savedNow ? ({ kind: "dirty" } as const) : save,
+    save: status.save.kind === "saved" && state.now !== status.saved ? ({ kind: "dirty" } as const) : status.save,
     flush,
     saveAsCopy,
   };
@@ -182,10 +82,10 @@ export function useEditor(deck: CanvasDeck) {
 
 export type Editor = ReturnType<typeof useEditor>;
 
-/** 1 枚だけを直す */
+/** 1 枚だけを直す。場所や文字の長さは、保存できる範囲に収める */
 export const editSlide = (id: string, change: (doc: SlideDoc) => SlideDoc) => (s: Snapshot): Snapshot => ({
   ...s,
-  slides: s.slides.map((d) => (d.id === id ? change(d) : d)),
+  slides: s.slides.map((d) => (d.id === id ? withinLimits(change(d)) : d)),
 });
 /** 選んだ部品だけを直す */
 export const editEls = (ids: string[], change: (el: El) => El) => (doc: SlideDoc): SlideDoc => ({

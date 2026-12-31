@@ -56,6 +56,18 @@ describe("PowerPoint を読む", () => {
     expect(theme.colors.accent).toBe("#007A5E");
     expect(theme.masters.section.bg).toBe("accent2");
   });
+  test.each(["slideLayout4.xml", "slideLayout5.xml"])("本文の枠が 2 つ以上あるレイアウト（%s）でも読める", async (layout) => {
+    const bytes = edit((f) => {
+      for (const name of Object.keys(f)) {
+        if (/^ppt\/slides\/_rels\/slide\d+\.xml\.rels$/.test(name) && !name.endsWith("/slide1.xml.rels")) {
+          f[name] = strToU8(new TextDecoder().decode(f[name]).replace(/slideLayout\d+\.xml/, layout));
+        }
+      }
+    });
+    const { theme } = await readPptx(bytes, raster, "t.pptx");
+    themeSchema.parse(theme);
+    expect(theme.masters.content.body.w).toBeGreaterThan(300);
+  });
   test("読めない画像（EMF）は外して、知らせる", async () => {
     const bytes = edit((f) => {
       const rels = "ppt/slideMasters/_rels/slideMaster1.xml.rels";
@@ -87,6 +99,12 @@ describe("色を組む", () => {
   });
   test("暗い背景では、カードは背景より少し明るい色にする", () => {
     expect(derive("#101820", "#FFFFFF", "#0A64FF").surface).not.toBe("#FFFFFF");
+  });
+  test("灰色の本文は、読みやすく直しても「文字の色」のままなので、型を替えると一緒に替わる", () => {
+    const { content } = DEFAULT_THEME.masters;
+    const colors = { ...DEFAULT_THEME.colors, ...buildColors({ bg: "#FFFFFF", ink: "#8A8A8A", accents: ["#0A64FF"] }) };
+    const t = tokenize({ ...DEFAULT_THEME, colors, masters: { ...DEFAULT_THEME.masters, content: { ...content, body: { ...content.body, c: "#8A8A8A" } } } });
+    expect(t.masters.content.body.c).toBe("ink");
   });
   test("型の色と同じ値は、名前に置きかわる", () => {
     const t = tokenize({ ...DEFAULT_THEME, masters: { ...DEFAULT_THEME.masters, section: { ...DEFAULT_THEME.masters.section, bg: DEFAULT_THEME.colors.accent } } });

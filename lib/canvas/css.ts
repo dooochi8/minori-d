@@ -1,5 +1,8 @@
 import { MOTION_CSS } from "./motion";
 
+/** 画面で作ったスライドの HTML の書き出し。取り込んだ HTML（section.dd-page）と見分けるのに使う */
+export const CANVAS_OPEN = '<section class="cv"';
+
 /** 画面で作るスライド（section.cv）の CSS。発表の iframe と、編集画面の shadow DOM の両方に入れる */
 export const CANVAS_CSS = `
 .cv,.cv *,.cv *::before,.cv *::after{box-sizing:border-box}

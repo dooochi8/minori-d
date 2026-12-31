@@ -7,7 +7,6 @@ import { ArchiveButton } from "@/components/library/ArchiveButton";
 import { ImportPanel } from "@/components/library/ImportPanel";
 import { NewDeck } from "@/components/library/NewDeck";
 import { requireUser } from "@/lib/auth/session";
-import { listTemplates } from "@/lib/canvas/store";
 import { listDecks } from "@/lib/deck/store";
 import { SAMPLE_DECK_ID } from "@/lib/deck/sample";
 import styles from "@/components/library/library.module.css";
@@ -27,7 +26,7 @@ async function Library({ searchParams }: { searchParams: PageProps<"/">["searchP
   const user = await requireUser("/");
   const { view } = await searchParams;
   const archived = view === "archive";
-  const [decks, templates] = await Promise.all([listDecks(user.id, archived), listTemplates(user.id)]);
+  const decks = await listDecks(user.id, archived);
 
   return (
     <Shell user={user} current="decks">
@@ -38,7 +37,7 @@ async function Library({ searchParams }: { searchParams: PageProps<"/">["searchP
         </div>
         <div className={styles.actions}>
           <ImportPanel />
-          <NewDeck templates={templates} />
+          <NewDeck />
         </div>
       </div>
       <div className={styles.toolbar}>

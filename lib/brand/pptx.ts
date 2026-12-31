@@ -502,17 +502,17 @@ export async function readPptx(bytes: Uint8Array, raster: Raster, fileName = "")
     return { bg: scheme.colors[scheme.map.bg1] ?? "#FFFFFF" };
   };
 
+  const areaOf = (sp: Element) => {
+    const e = at(sp, "spPr", "xfrm", "ext");
+    return n(e, "cx") * n(e, "cy");
+  };
   /* 見出し・本文の枠。スライド → レイアウト → マスターの順に、書いてある指定を採る */
   const slotOf = (chain: (Part | null)[], types: string[], masterTypes: string[], scheme: Scheme, fallback: Slot): Slot => {
     const found = chain.flatMap((p, i) => {
       const list = holders(p).filter((h) => typeIs(h, i === chain.length - 1 ? masterTypes : types));
       // いちばん広い枠を本文とみなす
-      return list.sort((a, b) => area(b.sp) - area(a.sp)).slice(0, 1);
+      return list.sort((a, b) => areaOf(b.sp) - areaOf(a.sp)).slice(0, 1);
     });
-    const area = (sp: Element) => {
-      const e = at(sp, "spPr", "xfrm", "ext");
-      return n(e, "cx") * n(e, "cy");
-    };
     const master = chain.at(-1);
     const styles = at(master?.root, "txStyles", masterTypes.includes("title") ? "titleStyle" : "bodyStyle");
     const box = found.map((h) => boxOf(at(h.sp, "spPr", "xfrm"), m)).find(Boolean);

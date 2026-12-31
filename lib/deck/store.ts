@@ -1,8 +1,8 @@
 import "server-only";
-import { and, asc, desc, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { deck, shareLink, slide } from "@/lib/db/schema";
-import { listCanvasOutline, renderCanvasSlide } from "@/lib/canvas/read";
+import { readOutline, readSlide, type DeckKind } from "./content";
 import { SAMPLE_DECK_ID, loadSampleDeck } from "./sample";
 import type { Slide } from "./types";
 
@@ -14,7 +14,7 @@ import type { Slide } from "./types";
 export type DeckSummary = {
   id: string;
   title: string;
-  kind: "html" | "canvas";
+  kind: DeckKind;
   slideCount: number;
   updatedAt: Date;
   archivedAt: Date | null;
@@ -99,14 +99,6 @@ export async function getDeckOutline(ownerId: string, id: string): Promise<DeckO
     .where(and(eq(deck.id, id), eq(deck.ownerId, ownerId)))
     .limit(1);
   if (!d) return null;
-  const rows =
-    d.kind === "canvas"
-      ? await listCanvasOutline(id)
-      : await db
-          .select({ index: slide.position, title: slide.title })
-          .from(slide)
-          .where(eq(slide.deckId, id))
-          .orderBy(asc(slide.position));
   return {
     id: d.id,
     title: d.title,
@@ -114,7 +106,7 @@ export async function getDeckOutline(ownerId: string, id: string): Promise<DeckO
     slideCount: d.slideCount,
     updatedAt: d.updatedAt,
     archivedAt: d.archivedAt,
-    slides: rows,
+    slides: await readOutline(id, d.kind),
   };
 }
 
@@ -129,15 +121,7 @@ export async function getSlide(ownerId: string, id: string, index: number): Prom
     .from(deck)
     .where(and(eq(deck.id, id), eq(deck.ownerId, ownerId)))
     .limit(1);
-  if (!d) return null;
-  if (d.kind === "canvas") return renderCanvasSlide(id, index);
-  const [row] = await db
-    .select({ index: slide.position, title: slide.title, html: slide.html, notes: slide.notes })
-    .from(slide)
-    .innerJoin(deck, eq(deck.id, slide.deckId))
-    .where(and(eq(slide.deckId, id), eq(slide.position, index), eq(deck.ownerId, ownerId)))
-    .limit(1);
-  return row ?? null;
+  return d ? readSlide(id, d.kind, index) : null;
 }
 
 /**

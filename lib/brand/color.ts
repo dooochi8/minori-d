@@ -108,7 +108,8 @@ export function tokenize(theme: Theme): Theme {
       ...m,
       bg: fill(m.bg),
       title: { ...m.title, c: text(m.title.c) },
-      body: { ...m.body, c: text(m.body.c) },
+      // 中のページの本文の色は、文字の色のもと。読みやすく直した分だけずれるので、値を比べずに名前にする
+      body: { ...m.body, c: key === "content" ? "ink" : text(m.body.c) },
       deco: m.deco.map((d) => (d.t === "shape" ? { ...d, c: text(d.c), fill: d.fill && fill(d.fill), stroke: d.stroke && fill(d.stroke) } : d)),
     }]),
   );

@@ -5,6 +5,7 @@
  */
 import { z } from "zod";
 import { ICON_NAMES } from "./icons";
+import { SLIDE_HEIGHT, SLIDE_WIDTH } from "@/lib/deck/types";
 import { MOTION_KEYS } from "./motion";
 
 export const MAX_CANVAS_SLIDES = 100;
@@ -26,8 +27,11 @@ const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 const color = z.union([z.enum(COLOR_TOKENS), hex]);
 const imageSrc = z.string().regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/);
 const id = z.string().regex(/^[A-Za-z0-9_-]{1,40}$/);
-const coord = z.number().min(-3000).max(4000);
-const size = z.number().min(0).max(4000);
+const COORD = { min: -3000, max: 4000 };
+const MAX_SIZE = 4000;
+export const MAX_TEXT = 5000;
+const coord = z.number().min(COORD.min).max(COORD.max);
+const size = z.number().min(0).max(MAX_SIZE);
 const flag = z.literal(true).optional();
 
 export const animSchema = z.object({
@@ -56,7 +60,7 @@ const base = {
   role: z.enum(["title", "subtitle"]).optional(),
 };
 const typo = {
-  s: z.string().max(5000),
+  s: z.string().max(MAX_TEXT),
   fs: z.number().min(6).max(400),
   c: color,
   b: flag,
@@ -170,13 +174,53 @@ export type Slot = z.infer<typeof slotSchema>;
 export type Master = z.infer<typeof masterSchema>;
 export type Theme = z.infer<typeof themeSchema>;
 
-/** 目次に出す名前。見出しの部品 → いちばん大きい文字 → 「ページ N」 */
-export function slideTitle(doc: SlideDoc, index: number): string {
-  const plain = (s: string) => s.replace(/\*\*/g, "").replace(/\s+/g, " ").trim().slice(0, 120);
-  const texts = doc.els.filter((e): e is ElOf<"text"> => e.t === "text" && plain(e.s) !== "");
-  const title = texts.find((e) => e.role === "title") ?? [...texts].sort((a, b) => b.fs - a.fs)[0];
-  return title ? plain(title.s) : `ページ ${index}`;
+const clamp = (n: number, min: number, max: number) => Math.min(Math.max(n, min), max);
+
+/** 場所・大きさ・文字の長さを、保存できる範囲に収める。収まっている部品は、同じものをそのまま返す */
+export function withinLimits(doc: SlideDoc): SlideDoc {
+  let changed = false;
+  const els = doc.els.map((e) => {
+    const next = {
+      ...e,
+      x: clamp(e.x, COORD.min, COORD.max),
+      y: clamp(e.y, COORD.min, COORD.max),
+      w: clamp(e.w, 0, MAX_SIZE),
+      h: clamp(e.h, 0, MAX_SIZE),
+    };
+    if ("s" in next) next.s = next.s.slice(0, MAX_TEXT);
+    if (next.x === e.x && next.y === e.y && next.w === e.w && next.h === e.h && (!("s" in e) || !("s" in next) || next.s === e.s)) return e;
+    changed = true;
+    return next;
+  });
+  return changed ? { ...doc, els } : doc;
 }
+
+/**
+ * スライドの枠の中に見える部品か。枠の外によけた下書きを、発表や共有の HTML・目次に出さないために使う。
+ * 枠の外から動いてくる部品と、箱からあふれて枠に入る文字は、見えるものとして扱う。
+ */
+export function inFrame(e: El): boolean {
+  if (e.an?.k === "move") return true;
+  let spill = 0;
+  if ("s" in e && "fs" in e && e.w > 0) {
+    const lines = e.s.split("\n").reduce((n, l) => n + Math.max(1, Math.ceil((l.length * e.fs) / e.w)), 0);
+    spill = Math.max(0, lines * e.fs * 1.6 - e.h);
+  }
+  const turn = e.rot ? Math.hypot(e.w, e.h + spill) : 0;
+  const padX = turn ? Math.max(0, (turn - e.w) / 2) : 0;
+  const padY = turn ? Math.max(spill, (turn - e.h) / 2) : spill;
+  return e.x + e.w + padX > 0 && e.x - padX < SLIDE_WIDTH && e.y + e.h + padY > 0 && e.y - padY < SLIDE_HEIGHT;
+}
+
+/** 目次に出す名前。見出しの部品 → いちばん大きい文字。文字がなければ空 */
+export function slideHeading(doc: SlideDoc): string {
+  const plain = (s: string) => s.replace(/\*\*/g, "").replace(/\s+/g, " ").trim().slice(0, 120);
+  const texts = doc.els.filter((e): e is ElOf<"text"> => e.t === "text" && plain(e.s) !== "" && inFrame(e));
+  const title = texts.find((e) => e.role === "title") ?? [...texts].sort((a, b) => b.fs - a.fs)[0];
+  return title ? plain(title.s) : "";
+}
+/** 名前のないスライドは、並びの番号で呼ぶ。番号は並べ替えで変わるので、保存せずに出すときに付ける */
+export const slideName = (heading: string, index: number) => heading || `ページ ${index}`;
 
 export function newId(prefix = "e"): string {
   const bytes = crypto.getRandomValues(new Uint8Array(6));

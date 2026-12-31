@@ -2,13 +2,12 @@ import "server-only";
 import { randomBytes, randomUUID } from "node:crypto";
 import { and, eq, gt, isNull } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { deck, shareLink, slide } from "@/lib/db/schema";
-import { listCanvasOutline, renderCanvasSlide } from "@/lib/canvas/read";
+import { deck, shareLink } from "@/lib/db/schema";
+import { readOutline, readSlide } from "./content";
 import { hashToken, resolveShareToken } from "./share-token";
 
 /** 共有リンクの期限（既定 30 日） */
 export const SHARE_DAYS = 30;
-
 
 export type ShareStatus = { active: boolean; expiresAt: Date | null };
 
@@ -78,29 +77,13 @@ export type SharedDeck = { deckId: string; title: string; slides: { index: numbe
 export async function getSharedDeck(token: string): Promise<SharedDeck | null> {
   const d = await resolveShareToken(token);
   if (!d) return null;
-  const rows =
-    d.kind === "canvas"
-      ? await listCanvasOutline(d.deckId)
-      : await db
-          .select({ index: slide.position, title: slide.title })
-          .from(slide)
-          .where(eq(slide.deckId, d.deckId))
-          .orderBy(slide.position);
-  return { deckId: d.deckId, title: d.title, slides: rows };
+  return { deckId: d.deckId, title: d.title, slides: await readOutline(d.deckId, d.kind) };
 }
 
 /** 公開用：1 枚の本文だけ。台本は返さない */
 export async function getSharedSlide(token: string, index: number): Promise<{ index: number; title: string; html: string } | null> {
   const d = await resolveShareToken(token);
   if (!d) return null;
-  if (d.kind === "canvas") {
-    const s = await renderCanvasSlide(d.deckId, index);
-    return s && { index: s.index, title: s.title, html: s.html };
-  }
-  const [row] = await db
-    .select({ index: slide.position, title: slide.title, html: slide.html })
-    .from(slide)
-    .where(and(eq(slide.deckId, d.deckId), eq(slide.position, index)))
-    .limit(1);
-  return row ?? null;
+  const s = await readSlide(d.deckId, d.kind, index);
+  return s && { index: s.index, title: s.title, html: s.html };
 }

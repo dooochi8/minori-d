@@ -14,7 +14,7 @@ const page = await ctx.newPage();
 page.setDefaultTimeout(15000);
 const errors = [];
 page.on("pageerror", (e) => errors.push(String(e)));
-page.on("console", (m) => m.type() === "error" && !m.text().includes("409") && errors.push(m.text()));
+page.on("console", (m) => m.type() === "error" && !/409|ERR_FAILED/.test(m.text()) && errors.push(m.text()));
 const shot = (name) => shots && page.screenshot({ path: `${shots}/${name}.png` });
 const step = (name) => console.log("ok", name);
 const saved = async () => {
@@ -22,7 +22,16 @@ const saved = async () => {
   await page.locator('[data-testid="save-state"][data-kind="saved"]').waitFor();
 };
 const stage = () => page.locator('[data-testid="stage-overlay"]');
-const deckJson = async (id) => (await ctx.request.get(`${base}/api/canvas/${id}`)).json();
+const deckJson = async (id) => {
+  const head = await (await ctx.request.get(`${base}/api/canvas/${id}`)).json();
+  const slides = [];
+  for (let from = 0; from !== null; ) {
+    const part = await (await ctx.request.get(`${base}/api/canvas/${id}/slides?from=${from}`)).json();
+    slides.push(...part.slides);
+    from = part.next;
+  }
+  return { ...head, slides };
+};
 
 try {
   await page.goto(base);
@@ -110,6 +119,42 @@ try {
   assert.equal((await deckJson(id)).theme.colors.accent, "#24556B");
   await shot("theme");
   step("型を替えると、色が替わる");
+
+  // グラフの値は、行を消しても元に戻しても、名前とずれない
+  await page.getByRole("button", { name: "＋ スライド" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "棒グラフ" }).click();
+  await stage().locator("[data-el]").last().click();
+  await page.getByRole("tab", { name: "部品" }).click();
+  const values = async () => page.getByLabel(/^\d+ 番目の値$/).evaluateAll((list) => list.map((x) => x.value));
+  assert.deepEqual(await values(), ["20", "35", "48", "62"]);
+  await page.getByLabel("1 番目を消す").click();
+  assert.deepEqual(await values(), ["35", "48", "62"]);
+  await page.getByRole("button", { name: "元に戻す" }).click();
+  assert.deepEqual(await values(), ["20", "35", "48", "62"]);
+  await saved();
+  step("グラフの値が、名前とずれない");
+
+  // 通信が切れたとき：知らせて、つながったら続きから保存できる。返事だけが届かなくても、ほかの画面の直しと取り違えない
+  const failed = page.locator('[data-testid="save-state"][data-kind="failed"]');
+  await page.route(`**/api/canvas/${id}`, (route) => (route.request().method() === "PUT" ? route.abort() : route.continue()));
+  await page.getByLabel("資料の名前").fill("切れている間の名前");
+  await failed.waitFor();
+  await page.getByRole("button", { name: "元に戻す" }).click();
+  await page.unroute(`**/api/canvas/${id}`);
+  await saved();
+  assert.notEqual((await deckJson(id)).title, "切れている間の名前");
+  await page.route(`**/api/canvas/${id}`, async (route) => {
+    if (route.request().method() !== "PUT") return route.continue();
+    await route.fetch();
+    await route.abort();
+  });
+  await page.getByLabel("資料の名前").fill("返事が届かない名前");
+  await failed.waitFor();
+  await page.unroute(`**/api/canvas/${id}`);
+  await failed.getByRole("button", { name: "もう一度" }).click();
+  await saved();
+  assert.equal((await deckJson(id)).title, "返事が届かない名前");
+  step("保存に失敗しても、続きから保存できる");
 
   // 台本と名前
   await page.getByLabel("台本").fill("ここで間をとる");

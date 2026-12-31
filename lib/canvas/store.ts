@@ -4,15 +4,22 @@ import { db } from "@/lib/db";
 import { canvasSlide, deck, template } from "@/lib/db/schema";
 import { newDeckId } from "@/lib/deck/store";
 import { parseTheme } from "./read";
-import { MAX_CANVAS_SLIDES, newId, slideSchema, slideTitle, themeSchema, type SlideDoc, type Theme } from "./schema";
+import { MAX_CANVAS_SLIDES, newId, slideSchema, slideHeading, themeSchema, type SlideDoc, type Theme } from "./schema";
 import { BUILTIN_THEMES } from "./themes";
+
+/** 1 回に返すスライドの大きさ。1 枚の上限（2.5 MB）より大きく、Vercel の関数が返せる 4.5 MB より小さくする */
+const PAGE_BYTES = 3 * 1024 * 1024;
 
 /**
  * 画面で作る資料と、型の読み書き。どの関数も持ち主 ID（ログインしたユーザーの id）を受け取り、
  * 持ち主のものにしか触らない。
  */
 
-export type CanvasDeck = { id: string; title: string; rev: number; theme: Theme; slides: SlideDoc[] };
+/** 資料の名前・型・版。スライドは大きいことがあるので、別に読む */
+export type CanvasHead = { id: string; title: string; rev: number; theme: Theme };
+export type CanvasDeck = CanvasHead & { slides: SlideDoc[] };
+/** スライドの続き。rev は、読んだときの版。next があれば、そこから先が残っている */
+export type CanvasPage = { rev: number; slides: SlideDoc[]; next: number | null };
 
 export async function createCanvasDeck(ownerId: string, title: string, theme: Theme, slides: SlideDoc[]): Promise<string> {
   const now = new Date();
@@ -25,7 +32,7 @@ export async function createCanvasDeck(ownerId: string, title: string, theme: Th
           slideCount: slides.length, createdAt: now, updatedAt: now,
         }),
         db.insert(canvasSlide).values(
-          slides.map((s, i) => ({ deckId: id, id: s.id, position: i + 1, title: slideTitle(s, i + 1), doc: JSON.stringify(s) })),
+          slides.map((s, i) => ({ deckId: id, id: s.id, position: i + 1, title: slideHeading(s), doc: JSON.stringify(s) })),
         ),
       ]);
       return id;
@@ -37,19 +44,44 @@ export async function createCanvasDeck(ownerId: string, title: string, theme: Th
   }
 }
 
-export async function getCanvasDeck(ownerId: string, id: string): Promise<CanvasDeck | null> {
+const editable = (ownerId: string, id: string) =>
+  and(eq(deck.id, id), eq(deck.ownerId, ownerId), eq(deck.kind, "canvas"), isNull(deck.archivedAt));
+
+export async function getCanvasHead(ownerId: string, id: string): Promise<CanvasHead | null> {
   const [d] = await db
     .select({ id: deck.id, title: deck.title, rev: deck.rev, theme: deck.theme })
     .from(deck)
-    .where(and(eq(deck.id, id), eq(deck.ownerId, ownerId), eq(deck.kind, "canvas"), isNull(deck.archivedAt)))
+    .where(editable(ownerId, id))
     .limit(1);
-  if (!d) return null;
-  const rows = await db
-    .select({ doc: canvasSlide.doc })
+  return d ? { ...d, theme: parseTheme(d.theme) } : null;
+}
+
+/** 前から from 枚を飛ばして、応答に収まる分だけスライドを返す。1 枚は必ず返す */
+export async function getCanvasPage(ownerId: string, id: string, from: number, maxBytes = PAGE_BYTES): Promise<CanvasPage | null> {
+  const sizes = await db
+    .select({ id: canvasSlide.id, bytes: sql<number>`length(cast(${canvasSlide.doc} as blob))` })
     .from(canvasSlide)
-    .where(eq(canvasSlide.deckId, id))
-    .orderBy(asc(canvasSlide.position));
-  return { id: d.id, title: d.title, rev: d.rev, theme: parseTheme(d.theme), slides: rows.map((r) => slideSchema.parse(JSON.parse(r.doc))) };
+    .innerJoin(deck, eq(deck.id, canvasSlide.deckId))
+    .where(editable(ownerId, id))
+    .orderBy(asc(canvasSlide.position), asc(canvasSlide.id));
+  let to = from;
+  for (let sum = 0; to < sizes.length; to++) {
+    sum += sizes[to].bytes;
+    if (to > from && sum > maxBytes) break;
+  }
+  const ids = sizes.slice(from, to).map((s) => s.id);
+  // 版と中身は、同じ時点のものを読む（読んでいる間に保存されたら、受け取った側が版の違いで気づく）
+  const [heads, rows] = await db.batch([
+    db.select({ rev: deck.rev }).from(deck).where(editable(ownerId, id)).limit(1),
+    db.select({ id: canvasSlide.id, doc: canvasSlide.doc }).from(canvasSlide).where(and(eq(canvasSlide.deckId, id), inArray(canvasSlide.id, ids))),
+  ]);
+  if (!heads[0]) return null;
+  const docs = new Map(rows.map((r) => [r.id, r.doc]));
+  return {
+    rev: heads[0].rev,
+    slides: ids.flatMap((sid) => (docs.has(sid) ? [slideSchema.parse(JSON.parse(docs.get(sid)!))] : [])),
+    next: to < sizes.length ? to : null,
+  };
 }
 
 export type SavePatch = {
@@ -84,20 +116,20 @@ export async function saveCanvasDeck(ownerId: string, id: string, patch: SavePat
           ...(patch.theme ? { theme: JSON.stringify(patch.theme) } : {}),
         })
         .where(
-          and(eq(deck.id, id), eq(deck.ownerId, ownerId), eq(deck.kind, "canvas"), isNull(deck.archivedAt), eq(deck.rev, patch.rev)),
+          and(editable(ownerId, id), eq(deck.rev, patch.rev)),
         )
         .returning({ rev: deck.rev });
       if (!bumped) {
         const [exists] = await tx
           .select({ id: deck.id })
           .from(deck)
-          .where(and(eq(deck.id, id), eq(deck.ownerId, ownerId), eq(deck.kind, "canvas"), isNull(deck.archivedAt)))
+          .where(editable(ownerId, id))
           .limit(1);
         throw new Abort(exists ? "conflict" : "not-found");
       }
 
       for (const s of patch.slides) {
-        const values = { title: slideTitle(s, 0), doc: JSON.stringify(s) };
+        const values = { title: slideHeading(s), doc: JSON.stringify(s) };
         await tx
           .insert(canvasSlide)
           // 並びがまだ届いていないスライドは、いったん最後に置く
@@ -119,7 +151,8 @@ export async function saveCanvasDeck(ownerId: string, id: string, patch: SavePat
           .where(and(eq(canvasSlide.deckId, id), inArray(canvasSlide.id, order)));
       }
       const [{ n }] = await tx.select({ n: sql<number>`count(*)` }).from(canvasSlide).where(eq(canvasSlide.deckId, id));
-      if (n > MAX_CANVAS_SLIDES) throw new Abort("too-many");
+      // 分けて送っている途中は、消すスライドがまだ残っている。並びが届いた最後の 1 回で、上限を守る
+      if (n > (patch.order ? MAX_CANVAS_SLIDES : MAX_CANVAS_SLIDES * 2)) throw new Abort("too-many");
       await tx.update(deck).set({ slideCount: n }).where(eq(deck.id, id));
       return bumped.rev;
     });
@@ -131,6 +164,15 @@ export async function saveCanvasDeck(ownerId: string, id: string, patch: SavePat
 }
 
 export type TemplateSummary = { id: string; name: string; builtin: boolean; theme: Theme };
+
+/** 自分の型の名前だけ（新しい順）。型は画像を含んで大きいので、1 つずつ getTemplateTheme で読む */
+export async function listTemplateNames(ownerId: string): Promise<{ id: string; name: string }[]> {
+  return db
+    .select({ id: template.id, name: template.name })
+    .from(template)
+    .where(eq(template.ownerId, ownerId))
+    .orderBy(desc(template.updatedAt));
+}
 
 /** 自分の型（新しい順）と、はじめから入っている型 */
 export async function listTemplates(ownerId: string): Promise<TemplateSummary[]> {
