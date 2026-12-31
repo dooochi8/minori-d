@@ -7,8 +7,7 @@ import { inFrame, textLayout } from "./frame";
 import { ICONS } from "./icons";
 import { COLOR_TOKENS, type Color, type El, type ElOf, type SlideDoc, type Theme } from "./schema";
 
-const esc = (s: string) =>
-  s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c);
+const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const num = (n: number) => String(Math.round(n * 100) / 100);
 export const cssColor = (c: Color) => (c.startsWith("#") ? c : `var(--t-${c})`);
 

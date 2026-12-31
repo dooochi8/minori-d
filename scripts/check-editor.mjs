@@ -1,5 +1,5 @@
 // 編集画面を通しで確かめる：作る→部品を動かす・文字を直す・動きを付ける→保存→開き直す→見る画面→競合
-// 使い方: サーバーを動かして、SESSION_COOKIE=$(node --env-file=.env.local scripts/dev-session.mjs) node scripts/check-editor.mjs [スクショを置く場所]
+// 使い方: pnpm drive editor
 import { createRequire } from "node:module";
 import assert from "node:assert/strict";
 

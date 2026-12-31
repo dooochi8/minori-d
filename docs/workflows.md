@@ -1,6 +1,6 @@
 # ワークフロー: スキルの連鎖パターン
 
-通常の開発は、イシューの受け入れ条件から直接始め、[依頼の共通手順](harness/request-procedure.md) の工程に沿って、以下のスキルを必要な工程でだけ使います。以下の表の `dev-base` は、その手順の工程1〜4（調査から再発防止まで）を指します。`poteto-mode` を使う場面は [AGENTS.md](../AGENTS.md) の「進め方」が決めます。pstack の範囲と制限は [採用記録](pstack-adoption.md) にあります。
+通常の開発は、イシューの受け入れ条件から直接始め、[依頼の共通手順](harness/request-procedure.md) の工程に沿って、以下のスキルを必要な工程でだけ使います。以下の表の `dev-base` は、その手順の工程1〜4（調査から再発防止まで）を指します。表の `review-diff` を省いても、工程7のレビューは省けません。`poteto-mode` を使う場面は [AGENTS.md](../AGENTS.md) の「進め方」が決めます。pstack の範囲と制限は [採用記録](pstack-adoption.md) にあります。
 
 ---
 

@@ -20,7 +20,7 @@ PR は Draft で出し、Draft のまま次のレビューを行う。minori_v2 
 2. すべての PR：Agent ツールで `model` に `opus` を指定したサブエージェントのレビュー。差分、イシューの受け入れ条件と対象外、関係する規約を渡し、読み取りだけで指摘を返させる。
 3. 認証・認可・外部入力・秘密情報に触れる PR：[security-review](../.agents/skills/security-review/SKILL.md) も行う。共有リンクと、取り込む HTML・ファイルもここに入る。
 
-`opus` を指定できない環境では、別のモデルで代えずに「未実施」と PR に書く。エージェントのレビューは人のレビューの代わりに数えない。Codex の自動コメント（失敗や上限の知らせ）はレビューの結果として扱わず、待たない。
+`opus` を指定できない環境では、別のモデルで代えずに「未実施」と PR と Linear のイシューに書く。エージェントのレビューは人のレビューの代わりに数えない。セッションと同じモデルなら「同一モデルの独立レビュー」と報告し、別モデルのレビューとは呼ばない。Codex の自動コメント（失敗や上限の知らせ）はレビューの結果として扱わず、待たない。
 
 ## マージ
 
@@ -35,16 +35,19 @@ PR は Draft で出し、Draft のまま次のレビューを行う。minori_v2 
 
 そのほかの決まり：
 
+- Draft を外したあとに直したら（CI の失敗、競合の解消を含む）、手順4の `pnpm verify` と `pnpm drive` からやり直す。`pnpm drive` は CI に入っていないので、CI の緑だけでは足りない。判定に使うのは、最後の push のコミットの `CI result`。
 - レビューが1つでも未実施なら条件を満たさない。Draft のまま残し、欠けた条件を PR に書く。
 - 仕様・範囲・優先度の判断や、本人の確認が要る PR は、論点と選択肢を書いて止まる。
 - 積み重ねた PR は、下の PR がマージされ、base が main になってから進める。
 - CI が落ちたら原因を読んで直す。支払いや runner など、コードと関係のない失敗は直そうとせず知らせる。
 - 自動マージの予約は使わない。このリポジトリでは無効で、main に必須チェックもないので、緑を見てからマージする。
+- マージした変更を戻すときも、revert の PR を同じ手順で出し、Linear のイシューを In Progress に戻す。
 - main への直接 push と force push はしない。リポジトリの設定は変えない。本番の DB への migration、デプロイ、費用のかかる操作は、マージとは別に本人の承認が要る。
 
 クラウドセッションでは `gh api` の REST を使う。`<head>` は `CI result` が緑だったコミットの SHA。
 
 ```bash
+gh api repos/dooochi8/minori-d/pulls -f title="feat: 成果 (HIRANO-123)" -f head=<ブランチ> -f base=main -F draft=true -F body=@/tmp/pr.md
 gh api -X POST repos/dooochi8/minori-d/pulls/N/ccr/ready_for_review
 gh api -X PUT repos/dooochi8/minori-d/pulls/N/merge -f merge_method=squash -f sha=<head> -f commit_title="feat: 成果 (HIRANO-123) (#N)" -F commit_message=@/tmp/merge.txt
 ```

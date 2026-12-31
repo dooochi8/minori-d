@@ -6,10 +6,10 @@ import { Choice, ColorField, NumberField, Toggle } from "@/components/editor/fie
 import { contrast, derive } from "@/lib/brand/color";
 import { shrinkImage } from "@/lib/canvas/image";
 import type { LayoutKey } from "@/lib/canvas/layouts";
-import { fontName, type ColorToken, type Master, type MasterKey, type Slot, type Theme } from "@/lib/canvas/schema";
+import { fontName, MASTER_KEYS, type ColorToken, type Master, type MasterKey, type Slot, type Theme } from "@/lib/canvas/schema";
 import styles from "./templates.module.css";
 
-const MASTERS: readonly (readonly [MasterKey, string])[] = [["cover", "表紙"], ["section", "章の扉"], ["content", "中のページ"]];
+const MASTER_NAMES: Record<MasterKey, string> = { cover: "表紙", section: "章の扉", content: "中のページ" };
 const BIG: Record<MasterKey, LayoutKey> = { cover: "cover", section: "section", content: "bullets" };
 const SAMPLES: LayoutKey[] = ["cards", "numbers", "barChart", "table"];
 const MAIN: [ColorToken, string][] = [["accent", "主役の色"], ["accent2", "2 番目の色"], ["accent3", "3 番目の色"], ["bg", "背景"], ["ink", "文字"]];
@@ -88,8 +88,8 @@ export function ThemeEditor({ id, initial, palette, notes, onClose }: Props) {
       <div className={styles.studioBody}>
         <div className={styles.previews}>
           <div className="segmented" role="tablist" aria-label="ページの種類">
-            {MASTERS.map(([k, name]) => (
-              <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{name}</button>
+            {MASTER_KEYS.map((k) => (
+              <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{MASTER_NAMES[k]}</button>
             ))}
           </div>
           <div className={styles.big} data-testid="theme-preview"><ThemeThumb theme={theme} layout={BIG[tab]} /></div>
@@ -179,7 +179,7 @@ export function ThemeEditor({ id, initial, palette, notes, onClose }: Props) {
           </section>
 
           <section>
-            <h2>{MASTERS.find(([k]) => k === tab)?.[1]}</h2>
+            <h2>{MASTER_NAMES[tab]}</h2>
             <ColorField label="背景の色" value={master.bg} theme={theme} onChange={(bg) => setMaster({ bg })} />
             <div className={styles.actions}>
               <button type="button" className="btn sub small" onClick={() => bgRef.current?.click()}>{master.image ? "背景の画像を替える" : "背景に画像を敷く"}</button>

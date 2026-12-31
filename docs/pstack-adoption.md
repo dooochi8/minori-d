@@ -12,7 +12,7 @@
 
 ## minori-d での読み替え
 
-原文の前に [実行対応](../.agents/skills/poteto-mode/references/runtime.md) を読みます。イシューの置き場（Linear）とレビュー・マージの基準は minori_v2 と同じで、違いは Linear のプロジェクト（`minori space`）、CI の作り、実アプリの確認方法（`pnpm drive`）です。
+原文の前に [実行対応](../.agents/skills/poteto-mode/references/runtime.md) を読みます。イシューの置き場（Linear）とレビュー・マージの基準は minori_v2 と同じで、違いは Linear のプロジェクト（`minori space`）、CI の作り、実アプリの確認方法（`pnpm drive`）、画面を変える PR に付ける物（スクリーンショットだけで、操作動画は求めない）です。
 
 pstack のプラグイン・hook・専用 agent・グローバル設定は入れていません。担当ごとのモデル設定 `.pstack-models.md` は Git に入れません。
 

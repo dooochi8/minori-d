@@ -1,5 +1,5 @@
 // 会社の型を通しで確かめる：PowerPoint・PDF を読む→直す→保存→その型で作る→消す
-// 使い方: サーバーを動かして、SESSION_COOKIE=$(node --env-file=.env.local scripts/dev-session.mjs) node scripts/check-templates.mjs [スクショを置く場所]
+// 使い方: pnpm drive templates
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";

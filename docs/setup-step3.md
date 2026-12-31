@@ -45,7 +45,7 @@ DATABASE_URL=libsql://… DATABASE_AUTH_TOKEN=… pnpm db:migrate
    - `GOOGLE_CLIENT_ID`・`GOOGLE_CLIENT_SECRET`
    - `ALLOWED_EMAILS`
    - `DATABASE_URL`・`DATABASE_AUTH_TOKEN`（3. の値）
-   - `ENABLE_EXPERIMENTAL_COREPACK`（`1`。`package.json` に書いた pnpm の版を使わせるため）
+   - `ENABLE_EXPERIMENTAL_COREPACK`（`1`。`package.json` に書いた pnpm の版を使わせるため。入れないと、選ばれた pnpm の版によっては install が失敗する）
 3. デプロイして、Vercel の URL でもログインできることを確かめる
 
 ## 鍵がなくても確かめられること

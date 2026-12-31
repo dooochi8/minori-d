@@ -45,7 +45,7 @@ minori_v2 と同じ oxlint に、Next.js と jsx-a11y の規則を足してい�
 
 ## 禁止ルール（harness）
 
-`harness.config.json` のルールは、minori_v2 のうちこのアプリに当てはまる11件です。導入した時点の違反は `harness-baseline.json` に記録し、増えると失敗します。直して減ったら `node scripts/harness-check.mjs --prune` で縮めます。上限を手で増やしません。
+`harness.config.json` のルールは、minori_v2 のうちこのアプリに当てはまる11件です。導入した時点の違反は `harness-baseline.json` に記録し、増えると失敗します。直して減ったときも失敗するので、`node scripts/harness-check.mjs --prune` で縮めます。記録済みのコメントの文だけを直したときは `--rewrite` を使います。上限を手で増やしません。
 
 `code-comment` は、コードに新しいコメントを書くと失敗します。意図は名前と型で表します。
 
@@ -65,8 +65,8 @@ minori_v2 と同じ oxlint に、Next.js と jsx-a11y の規則を足してい�
 | `editor` | 編集画面、自動保存、競合 |
 | `templates` | PowerPoint・PDF から会社の型を作る |
 
-`pnpm drive editor` のように選べます。飛ばした確認（`SKIP`）が1つでもあれば失敗にします。証跡は `.artifacts/drive/<時刻>/` に出ます。Google との行き来は、鍵がないので確かめていません。
+`pnpm drive editor` のように選べます。確認が1つも出なかったときも失敗にします。証跡は `.artifacts/drive/<時刻>/` に出て、サーバーの記録（`server.log`）も入ります。Google との行き来は、鍵がないので確かめていません。
 
 ## Vercel
 
-`pnpm-lock.yaml` だけでは pnpm 9 か 10 が選ばれます（[Vercel の説明](https://vercel.com/docs/package-managers)）。`package.json` の版を使わせるため、環境変数 `ENABLE_EXPERIMENTAL_COREPACK=1` を入れます。
+`pnpm-lock.yaml` だけでは pnpm 9 か 10 が選ばれます（[Vercel の説明](https://vercel.com/docs/package-managers)）。`package.json` の版を使わせるため、環境変数 `ENABLE_EXPERIMENTAL_COREPACK=1` を入れます。入れないと、手元で試した範囲では pnpm 9 で install が失敗しました（10 は 11 への自動切り替えが効けば通ります）。Vercel の実環境では未確認です。

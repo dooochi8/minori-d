@@ -19,7 +19,7 @@ function brokenLinks(file, text) {
 }
 
 test("手順書とスキルの相対リンクは、実在するファイルを指す", () => {
-  const broken = ["AGENTS.md", "README.md", ...docs, ...skills].flatMap((file) => brokenLinks(file, readFileSync(path.join(root, file), "utf8")));
+  const broken = ["AGENTS.md", "README.md", ".agents/skills/poteto-mode/references/runtime.md", ...docs, ...skills].flatMap((file) => brokenLinks(file, readFileSync(path.join(root, file), "utf8")));
   assert.deepEqual(broken, []);
 });
 

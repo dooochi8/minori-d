@@ -77,7 +77,12 @@
         "components/**/*.tsx",
         "lib/**/*.ts",
         "lib/**/*.tsx",
-        "proxy.ts"
+        "proxy.ts",
+        "scripts/**",
+        "tests/**"
+      ],
+      "allow": [
+        "tests/harness/harness-check.test.mjs"
       ],
       "message": "lint を無効化しない。ルールが誤っているなら設定の変更を人間に提案し、正しいならコードを直す。",
       "examples": {
@@ -201,7 +206,7 @@
     },
     {
       "id": "secret-literal",
-      "pattern": "\\bsk-(?=[A-Za-z0-9_-]*[0-9])(?:(?=[A-Za-z0-9_-]*[A-Z])[A-Za-z0-9_-]{20,}|[a-z0-9]{32,})|\\b(?:AKIA|ASIA)[0-9A-Z]{16}\\b|-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----|\\b[Bb][Ee][Aa][Rr][Ee][Rr]\\s+(?=[A-Za-z0-9._~+/-]*[0-9])[A-Za-z0-9._~+/-]{20,}",
+      "pattern": "\\bsk-(?=[A-Za-z0-9_-]*[0-9])(?:(?=[A-Za-z0-9_-]*[A-Z])[A-Za-z0-9_-]{20,}|[a-z0-9]{32,})|\\b(?:AKIA|ASIA)[0-9A-Z]{16}\\b|-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----|\\b[Bb][Ee][Aa][Rr][Ee][Rr]\\s+(?=[A-Za-z0-9._~+/-]*[0-9])[A-Za-z0-9._~+/-]{20,}|\\bGOCSPX-[A-Za-z0-9_-]{20,}|\\bgh[pousr]_[A-Za-z0-9]{36,}|\\beyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{20,}|\\bBETTER_AUTH_SECRET\\s*[=:]\\s*[\"'\\x60]?[A-Za-z0-9+/=_-]{32,}",
       "scope": "repository",
       "redact": true,
       "allow": [
@@ -238,10 +243,16 @@
           "-----BEGIN PRIVATE KEY-----",
           "-----BEGIN PGP PRIVATE KEY BLOCK-----",
           "headers: { authorization: \"Bearer abc123def456ghi789jkl0\" }",
-          "Authorization: BEARER abc123def456ghi789jkl0"
+          "Authorization: BEARER abc123def456ghi789jkl0",
+          "GOOGLE_CLIENT_SECRET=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",
+          "GITHUB_TOKEN=ghp_Ab12Cd34Ef56Gh78Ij90Kl12Mn34Op56Qr78",
+          "DATABASE_AUTH_TOKEN=eyJhbGciOiJFZERTQSJ9.eyJpYXQiOjE3MDAwMDAwMDB9.Ab12Cd34Ef56Gh78Ij90Kl12",
+          "BETTER_AUTH_SECRET=Ab12Cd34Ef56Gh78Ij90Kl12Mn34Op56Qr78St90Uv0="
         ],
         "good": [
           "OPENAI_API_KEY=",
+          "BETTER_AUTH_SECRET=",
+          "GOOGLE_CLIENT_SECRET=GOCSPX-…",
           "AWS_ACCESS_KEY_ID=",
           "headers.set(\"Authorization\", `Bearer ${token}`);",
           "headers: { authorization: \"Bearer test-token\" }",

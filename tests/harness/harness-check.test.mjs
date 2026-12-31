@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { test } from "node:test";
+import { after, test } from "node:test";
 import { globToRegExp, run } from "../../scripts/harness-check.mjs";
 
 const config = {
@@ -15,8 +15,17 @@ const config = {
   ],
 };
 
+const temporary = [];
+after(() => temporary.forEach((directory) => rmSync(directory, { recursive: true, force: true })));
+
+function temporaryRoot() {
+  const directory = mkdtempSync(path.join(tmpdir(), "harness-"));
+  temporary.push(directory);
+  return directory;
+}
+
 function project(files, projectConfig = config) {
-  const root = mkdtempSync(path.join(tmpdir(), "harness-"));
+  const root = temporaryRoot();
   writeFileSync(path.join(root, "harness.config.json"), JSON.stringify(projectConfig));
   for (const [file, content] of Object.entries(files)) {
     mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
@@ -274,17 +283,17 @@ test("このリポジトリの全ルールは悪例で失敗し、良例を通�
 });
 
 test("--self-test は examples のないルールを失敗にする", () => {
-  const root = mkdtempSync(path.join(tmpdir(), "harness-self-"));
+  const root = temporaryRoot();
   writeFileSync(path.join(root, "harness.config.json"), JSON.stringify({ include: ["src/**"], rules: [{ id: "raw-timer", pattern: "\\bsetTimeout\\s*\\(", message: "use the scheduler" }] }));
   const output = [];
   assert.equal(run(["--root", root, "--self-test"], (line) => output.push(line)), 1);
   assert.match(output.join("\n"), /\[raw-timer\] needs examples\.bad and examples\.good/u);
 });
 
-test("リポジトリの全ルールが include を持ち、テストファイルを見るのは test-weakening と repository 範囲のルールだけ", () => {
+test("リポジトリの全ルールが include を持ち、テストファイルを見るのは test-weakening・lint-suppression と repository 範囲のルールだけ", () => {
   const repository = JSON.parse(readFileSync(new URL("../../harness.config.json", import.meta.url), "utf8"));
   const testFile = "tests/example.test.mjs";
-  const testRules = new Set(["test-weakening"]);
+  const testRules = new Set(["test-weakening", "lint-suppression"]);
   for (const rule of repository.rules) {
     assert.ok(Array.isArray(rule.include) && rule.include.length > 0, `${rule.id} に include がない`);
     const scansTests = rule.include.some((glob) => globToRegExp(glob).test(testFile));

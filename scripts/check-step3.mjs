@@ -1,7 +1,6 @@
 // Step 3 の確かめ方（要件定義 4-2）のうち、Google の鍵がなくても試せるものをブラウザで試す。
 // DB にユーザーとセッションを直接入れ、Better Auth と同じ署名のクッキーを作って「ログインした状態」を作る。
-// 使い方: .env.local を用意し pnpm db:migrate && pnpm build && pnpm start のあと、
-//   BASE_URL=http://localhost:3000/ node --env-file=.env.local scripts/check-step3.mjs
+// 使い方: pnpm drive step3
 import { createRequire } from "node:module";
 import { allowedEmails, sessionFor } from "./session.mjs";
 const require = createRequire(import.meta.url);

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { execFile, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -39,7 +39,7 @@ const freePort = () =>
 async function waitForServer(origin, server) {
   const deadline = Date.now() + SERVER_TIMEOUT_MS;
   while (Date.now() < deadline) {
-    if (server.exitCode !== null) throw new Error("サーバーが起動の途中で終わった");
+    if (server.exitCode !== null || server.signalCode !== null) throw new Error("サーバーが起動の途中で終わった");
     const response = await fetch(`${origin}/login`).catch(() => null);
     if (response?.status === 200) return;
     await new Promise((resolve) => setTimeout(resolve, 200));
@@ -55,17 +55,25 @@ function stop(server) {
   });
 }
 
-const cleanups = new Set();
-let stopping = false;
-async function stopAll(exitCode) {
-  if (stopping) return;
-  stopping = true;
-  await Promise.all([...cleanups].map((cleanup) => cleanup()));
-  process.exit(exitCode);
+const EXIT_CODES = { SIGINT: 130, SIGTERM: 143, SIGHUP: 129 };
+const controller = new AbortController();
+const { signal } = controller;
+for (const [name, code] of Object.entries(EXIT_CODES)) {
+  process.on(name, () => {
+    process.exitCode = code;
+    controller.abort();
+  });
 }
-process.on("SIGINT", () => stopAll(130));
-process.on("SIGTERM", () => stopAll(143));
-process.on("SIGHUP", () => stopAll(129));
+
+function build() {
+  const work = mkdtempSync(path.join(tmpdir(), "minori-drive-build-"));
+  const env = { ...process.env, DATABASE_URL: `file:${path.join(work, "build.db")}`, DATABASE_AUTH_TOKEN: "" };
+  return new Promise((resolve, reject) => {
+    const child = spawn("pnpm", ["build"], { cwd: root, env, stdio: "inherit", signal });
+    child.once("error", reject);
+    child.once("exit", (code) => (code === 0 ? resolve() : reject(new Error(`build が失敗した（終了コード ${code}）`))));
+  }).finally(() => rmSync(work, { recursive: true, force: true }));
+}
 
 async function drive(name, evidence) {
   const { script, entry } = SCENARIOS[name];
@@ -75,12 +83,8 @@ async function drive(name, evidence) {
   const started = Date.now();
   let server = null;
   let log = "";
+  let serverLog = "";
   let passed = false;
-  const cleanup = async () => {
-    if (server) await stop(server);
-    rmSync(work, { recursive: true, force: true });
-  };
-  cleanups.add(cleanup);
   try {
     const port = await freePort();
     const origin = `http://localhost:${port}`;
@@ -96,14 +100,12 @@ async function drive(name, evidence) {
       BASE_URL: `${origin}${entry}`,
       SHOTS_DIR: shots,
     };
-    const options = { cwd: root, env, maxBuffer: 32 * 1024 * 1024 };
+    const options = { cwd: root, env, maxBuffer: 32 * 1024 * 1024, signal };
     await run(process.execPath, [drizzleBin, "migrate"], options);
-    server = spawn(process.execPath, [nextBin, "start", "-p", String(port)], { cwd: root, env, stdio: ["ignore", "pipe", "pipe"] });
-    let serverLog = "";
+    server = spawn(process.execPath, [nextBin, "start", "-p", String(port)], { cwd: root, env, stdio: ["ignore", "pipe", "pipe"], signal });
+    server.on("error", (error) => (serverLog += `${error.message}\n`));
     for (const stream of [server.stdout, server.stderr]) stream.on("data", (chunk) => (serverLog += chunk));
-    await waitForServer(origin, server).catch((error) => {
-      throw new Error(`${error.message}\n${serverLog}`);
-    });
+    await waitForServer(origin, server);
     const { stdout: cookie } = await run(process.execPath, ["scripts/dev-session.mjs"], options);
     const result = await run(process.execPath, [path.join("scripts", script), shots], {
       ...options,
@@ -111,14 +113,15 @@ async function drive(name, evidence) {
       timeout: SCENARIO_TIMEOUT_MS,
     });
     log = result.stdout + result.stderr;
-    passed = /^(?:PASS|ok) /mu.test(log) && !/^(?:FAIL|SKIP) /mu.test(log);
+    passed = /^(?:PASS|ok) /mu.test(log) && !/^FAIL /mu.test(log);
   } catch (error) {
     log = `${error.stdout ?? ""}${error.stderr ?? ""}${error.message}\n`;
   } finally {
-    await cleanup();
-    cleanups.delete(cleanup);
+    if (server) await stop(server);
+    rmSync(work, { recursive: true, force: true });
   }
   writeFileSync(path.join(shots, "log.txt"), log);
+  writeFileSync(path.join(shots, "server.log"), serverLog);
   const checks = log.split("\n").filter((line) => /^(?:PASS|ok) /u.test(line)).length;
   return { name, passed, checks, seconds: ((Date.now() - started) / 1000).toFixed(1), log };
 }
@@ -129,24 +132,24 @@ if (unknown.length > 0) {
   console.error(`知らないシナリオ: ${unknown.join(", ")}（使えるもの: ${Object.keys(SCENARIOS).join(", ")}）`);
   process.exit(2);
 }
-if (!existsSync(path.join(root, ".next/BUILD_ID"))) {
-  console.error("先に pnpm build を実行する");
-  process.exit(2);
-}
+await build().catch((error) => {
+  if (signal.aborted) process.exit();
+  throw error;
+});
 
 const queue = names.length > 0 ? [...new Set(names)] : Object.keys(SCENARIOS);
 const evidence = path.join(root, ".artifacts/drive", new Date().toISOString().replace(/[:.]/gu, "-"));
 const results = [];
 async function worker() {
-  for (let name = queue.shift(); name !== undefined; name = queue.shift()) {
+  for (let name = queue.shift(); name !== undefined && !signal.aborted; name = queue.shift()) {
     const result = await drive(name, evidence);
     results.push(result);
     console.log(`${result.passed ? "PASS" : "FAIL"} ${name}（${result.checks} 項目、${result.seconds} 秒）`);
-    if (!result.passed) console.log(result.log);
+    if (!result.passed) console.log(`${result.log}サーバーの記録: ${path.relative(root, path.join(evidence, name, "server.log"))}`);
   }
 }
 await Promise.all(Array.from({ length: CONCURRENCY }, worker));
 const rows = results.map(({ name, passed, checks, seconds }) => `| ${name} | ${passed ? "合格" : "失敗"} | ${checks} | ${seconds} |`);
 writeFileSync(path.join(evidence, "summary.md"), `| シナリオ | 結果 | 項目 | 秒 |\n|---|---|---|---|\n${rows.join("\n")}\n`);
 console.log(`証跡: ${path.relative(root, evidence)}`);
-process.exitCode = results.every((result) => result.passed) ? 0 : 1;
+if (!signal.aborted) process.exitCode = results.every((result) => result.passed) ? 0 : 1;

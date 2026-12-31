@@ -9,7 +9,7 @@ const dateFmt = new Intl.DateTimeFormat("ja-JP", { timeZone: "Asia/Tokyo", dateS
 /** 持ち主用の共有の画面。公開範囲は「自分だけ」と「リンクを知っている人」の 2 段 */
 export function SharePanel({ deckId }: { deckId: string }) {
   const [open, setOpen] = useState(false);
-  const [status, setStatus] = useState<{ active: true; expiresAt: string } | { active: false; expiresAt: null } | null>(null);
+  const [status, setStatus] = useState<Awaited<ReturnType<typeof shareStatus>>>(null);
   const [url, setUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);

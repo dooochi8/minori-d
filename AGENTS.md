@@ -33,7 +33,7 @@ minori space（スライド作成アプリ）のルール。開発の進め方�
 
 - 独立していない変更を並列化せず、同じファイルを複数担当で同時更新しない。
 - コミットは Conventional Commits を基本にし、関連する Linear イシュー ID を含める。例: `feat: 表の列幅を変えられるようにする (HIRANO-123)`。
-- PR テンプレートの項目を埋める。受け入れ条件をすべて満たす PR だけ、タイトルに `(HIRANO-123)` を書く（マージで自動的に Done になる）。条件が残るときはタイトルに入れず、本文に `Part of HIRANO-123` と書く。マージ後に状態を読み戻す。
+- PR テンプレートの項目を埋める。PR と Linear イシューの結び付け方（タイトルの `(HIRANO-123)` と本文の `Part of HIRANO-123`）は `docs/linear.md` の「状態」。
 - Claude は、`docs/github.md` のレビューを終えて `CI result` が緑の自分の PR を squash でマージする。main への直接 push と force push はしない。push 前のフックを回避しない。
 
 ## Implementation and verification

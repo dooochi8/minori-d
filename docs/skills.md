@@ -14,7 +14,7 @@ minori_v2 と同じスキルを入れています。pstack 69本（2本は既存
 | `grilling` | 独立した質問をラウンドで確認する |
 | `write-a-prd` | 問題・範囲・受け入れ条件をPRDへ整理 |
 | `prd-to-issues` | PRDを成果単位のIssue案へ分解 |
-| `github-workflow` | Issue・PR・CI・レビュー・マージを GitHub で扱う |
+| `github-workflow` | PR・CI・レビュー・マージを GitHub で扱う |
 | `mistake-to-rule` | 同じレビュー指摘・繰り返すミスを、型・lint・`harness.config.json` のルールと試験へ変え、悪例で失敗することを示す |
 | `plan-handoff` | 別担当へ作業を渡す場合の実行指示書 |
 | `plan-eng-review` | 実装前の技術設計・データ・エラー処理のレビュー |
@@ -56,4 +56,4 @@ minori_v2 と同じスキルを入れています。pstack 69本（2本は既存
 | `show-me` | [humanlayer/skills](https://github.com/humanlayer/skills) |
 | そのほか | `dooochi8/dev-base` |
 
-すべて minori_v2 から写しました。minori_v2 専用の `fuzz-release`・`handoff-brief` と、iOS・Expo 用の `write-swift`・`animate-expo` は入れていません。`github-workflow` と `verify` は minori-d 用に書き直しました。minori_v2 の PR を根拠にした「繰り返したミス」の節は外し、[指摘の台帳](harness/mistakes.md) は空から始めます。
+すべて minori_v2 から写しました。minori_v2 専用の `fuzz-release`・`handoff-brief` と、iOS・Expo 用の `write-swift`・`animate-expo` は入れていません。`github-workflow` と `verify` は minori-d 用に書き直しました。minori_v2 の PR を根拠にした「繰り返したミス」の節は外し、[指摘の台帳](harness/mistakes.md) はminori-d の指摘だけで始めます。
