@@ -20,8 +20,8 @@ cp .env.example .env.local
 #   BETTER_AUTH_SECRET  … openssl rand -base64 32
 #   GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET … 1. で控えた値
 #   ALLOWED_EMAILS      … 自分の Gmail
-npm run db:migrate   # local.db に表を作る
-npm run dev
+pnpm db:migrate   # local.db に表を作る
+pnpm dev
 ```
 
 `http://localhost:3000` を開くとログイン画面に回る。自分の Gmail で入れること、別の Google アカウントでは「入れません」と出ることを確かめる。
@@ -33,7 +33,7 @@ npm run dev
 3. 手元から Turso にマイグレーションを当てる
 
 ```sh
-DATABASE_URL=libsql://… DATABASE_AUTH_TOKEN=… npm run db:migrate
+DATABASE_URL=libsql://… DATABASE_AUTH_TOKEN=… pnpm db:migrate
 ```
 
 ## 4. Vercel
@@ -45,6 +45,7 @@ DATABASE_URL=libsql://… DATABASE_AUTH_TOKEN=… npm run db:migrate
    - `GOOGLE_CLIENT_ID`・`GOOGLE_CLIENT_SECRET`
    - `ALLOWED_EMAILS`
    - `DATABASE_URL`・`DATABASE_AUTH_TOKEN`（3. の値）
+   - `ENABLE_EXPERIMENTAL_COREPACK`（`1`。`package.json` に書いた pnpm の版を使わせるため）
 3. デプロイして、Vercel の URL でもログインできることを確かめる
 
 ## 鍵がなくても確かめられること

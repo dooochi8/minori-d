@@ -20,14 +20,19 @@ beforeAll(async () => {
 });
 
 const make = () => store.createCanvasDeck("me", "資料", DEFAULT_THEME, [buildSlide("cover", DEFAULT_THEME), buildSlide("cards", DEFAULT_THEME)]);
+const read = async (id: string) => {
+  const deck = await store.getCanvasDeck("me", id);
+  if (!deck) throw new Error("資料が読めない");
+  return deck;
+};
 
 test("直したスライドだけを送って、並べ替え・削除もできる", async () => {
   const id = await make();
-  const { slides } = (await store.getCanvasDeck("me", id))!;
+  const { slides } = await read(id);
   const added = buildSlide("table", DEFAULT_THEME);
   const res = await store.saveCanvasDeck("me", id, { rev: 0, title: "新しい名前", slides: [added], order: [added.id, slides[0].id] });
   expect(res).toMatchObject({ ok: true, rev: 1 });
-  const after = (await store.getCanvasDeck("me", id))!;
+  const after = await read(id);
   expect(after.title).toBe("新しい名前");
   expect(after.slides.map((s) => s.id)).toEqual([added.id, slides[0].id]);
 });
@@ -36,12 +41,12 @@ test("古い画面からの保存は断り、中身は変わらない", async ()
   const id = await make();
   await store.saveCanvasDeck("me", id, { rev: 0, title: "先に保存", slides: [] });
   expect(await store.saveCanvasDeck("me", id, { rev: 0, title: "あとから", slides: [] })).toEqual({ ok: false, reason: "conflict" });
-  expect((await store.getCanvasDeck("me", id))!.title).toBe("先に保存");
+  expect((await read(id)).title).toBe("先に保存");
 });
 
 test("並びに知らないスライドがあれば、全部取り消す", async () => {
   const id = await make();
-  const before = (await store.getCanvasDeck("me", id))!;
+  const before = await read(id);
   expect(await store.saveCanvasDeck("me", id, { rev: 0, title: "だめ", slides: [], order: ["nothing"] })).toMatchObject({ ok: false });
   expect(await store.getCanvasDeck("me", id)).toEqual(before);
 });

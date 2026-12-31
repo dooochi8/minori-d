@@ -136,7 +136,7 @@ export function ThemeEditor({ id, initial, palette, notes, onClose }: Props) {
 
           <section>
             <h2>書体</h2>
-            <datalist id="font-names">{FONTS.map((f) => <option key={f} value={f} />)}</datalist>
+            <datalist id="font-names">{FONTS.map((f) => <option key={f} value={f}>{f}</option>)}</datalist>
             {(["heading", "body"] as const).map((k) => (
               <label key={k} className={styles.line}>
                 <span>{k === "heading" ? "見出し" : "本文"}</span>
@@ -149,7 +149,6 @@ export function ThemeEditor({ id, initial, palette, notes, onClose }: Props) {
           <section>
             <h2>ロゴ</h2>
             <div className={styles.actions}>
-              {/* eslint-disable-next-line @next/next/no-img-element -- 手元で読んだ data: の画像 */}
               {logo && <img className={styles.logo} src={logo.src} alt="いまのロゴ" />}
               <button type="button" className="btn sub small" onClick={() => logoRef.current?.click()}>{logo ? "替える" : "画像を選ぶ"}</button>
               {logo && <button type="button" className="btn quiet small" onClick={() => setTheme((t) => ({ ...t, logo: null }))}>外す</button>}
@@ -180,7 +179,7 @@ export function ThemeEditor({ id, initial, palette, notes, onClose }: Props) {
           </section>
 
           <section>
-            <h2>{MASTERS.find(([k]) => k === tab)![1]}</h2>
+            <h2>{MASTERS.find(([k]) => k === tab)?.[1]}</h2>
             <ColorField label="背景の色" value={master.bg} theme={theme} onChange={(bg) => setMaster({ bg })} />
             <div className={styles.actions}>
               <button type="button" className="btn sub small" onClick={() => bgRef.current?.click()}>{master.image ? "背景の画像を替える" : "背景に画像を敷く"}</button>
@@ -196,7 +195,6 @@ export function ThemeEditor({ id, initial, palette, notes, onClose }: Props) {
                 <div className={styles.decos}>
                   {master.deco.map((d) => (
                     <button key={d.id} type="button" title="この飾りを外す" aria-label={`飾り ${d.t === "image" ? "画像" : d.s || "図形"} を外す`} onClick={() => setMaster({ deco: master.deco.filter((x) => x.id !== d.id) })}>
-                      {/* eslint-disable-next-line @next/next/no-img-element -- 手元で読んだ data: の画像 */}
                       {d.t === "image" ? <img src={d.src} alt="" /> : d.s ? <span>{d.s.slice(0, 12)}</span> : <i style={{ background: d.fill ? (d.fill.startsWith("#") ? d.fill : colors[d.fill as ColorToken]) : "transparent" }} />}
                     </button>
                   ))}

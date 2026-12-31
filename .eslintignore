@@ -1,0 +1,9 @@
+# 固定原文の補助スクリプトはmanifestのハッシュで検査し、アプリのlintと分離する。
+/.agents/skills/poteto-mode/scripts/
+/.claude/skills/poteto-mode/scripts/
+/.agents/skills/statechart/scripts/
+/.claude/skills/statechart/scripts/
+# 生成物
+/.next/
+/public/pdfjs/
+/next-env.d.ts

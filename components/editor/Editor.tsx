@@ -352,7 +352,7 @@ function EditorScreen({ deck, templates }: { deck: CanvasDeck; templates: Templa
                 {ICON_NAMES.map((n) => (
                   <button key={n} type="button" aria-label={n} title={n} onClick={(e) => {
                     addEls([icon(n, center(96, 96))]);
-                    e.currentTarget.closest("details")!.open = false;
+                    e.currentTarget.closest("details")?.removeAttribute("open");
                   }}>
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                       {ICONS[n].map((d) => <path key={d} d={d} />)}

@@ -1,6 +1,5 @@
 // Step 2 の確かめ方（要件定義 4-2）をブラウザで試すスクリプト。
-// 使い方: npm run build && npm start のあと、SESSION_COOKIE=$(node --env-file=.env.local scripts/dev-session.mjs) BASE_URL=http://localhost:3000/deck/sample node scripts/check-step2.cjs
-/* eslint-disable @typescript-eslint/no-require-imports */
+// 使い方: pnpm build && pnpm start のあと、SESSION_COOKIE=$(node --env-file=.env.local scripts/dev-session.mjs) BASE_URL=http://localhost:3000/deck/sample node scripts/check-step2.cjs
 const { chromium } = require('playwright');
 const base = process.env.BASE_URL || 'http://localhost:3000/';
 const shots = process.env.SHOTS_DIR || '/tmp/minori-shots';

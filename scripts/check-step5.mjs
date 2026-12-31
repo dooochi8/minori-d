@@ -1,5 +1,5 @@
 // Step 5 の確かめ方（要件定義 4-2）を試す。共有リンク（期限・無効・作り直し・アーカイブ）と、台本が漏れないこと。
-// 使い方: npm run build && npm start のあと、
+// 使い方: pnpm build && pnpm start のあと、
 //   BASE_URL=http://localhost:3000/ node --env-file=.env.local scripts/check-step5.mjs
 import { readFileSync } from "node:fs";
 import { createClient } from "@libsql/client";

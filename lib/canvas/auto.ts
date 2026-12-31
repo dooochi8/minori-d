@@ -162,5 +162,11 @@ export function moveClip(doc: SlideDoc, from: number, to: number): SlideDoc {
   const order = [...clips];
   order.splice(to, 0, ...order.splice(from, 1));
   const at = new Map(order.flatMap((c, i) => c.ids.map((id) => [id, Math.min(times[i], 30)] as const)));
-  return { ...doc, els: doc.els.map((e) => (e.an && at.has(e.id) ? { ...e, an: { ...e.an, d: at.get(e.id)! } } : e)) };
+  return {
+    ...doc,
+    els: doc.els.map((e) => {
+      const d = at.get(e.id);
+      return e.an && d !== undefined ? { ...e, an: { ...e.an, d } } : e;
+    }),
+  };
 }

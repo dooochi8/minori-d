@@ -10,7 +10,7 @@ import { hashToken, resolveShareToken } from "./share-token";
 export const SHARE_DAYS = 30;
 
 
-export type ShareStatus = { active: boolean; expiresAt: Date | null };
+export type ShareStatus = { active: true; expiresAt: Date } | { active: false; expiresAt: null };
 
 /** 持ち主用：いまの共有の状態（期限切れは無効として扱う） */
 export async function getShareStatus(ownerId: string, deckId: string): Promise<ShareStatus | null> {
@@ -25,8 +25,8 @@ export async function getShareStatus(ownerId: string, deckId: string): Promise<S
     .from(shareLink)
     .where(and(eq(shareLink.deckId, deckId), isNull(shareLink.revokedAt), gt(shareLink.expiresAt, new Date())))
     .limit(1);
-  const active = d.visibility === "link" && !d.archivedAt && !!link;
-  return { active, expiresAt: active ? link.expiresAt : null };
+  if (d.visibility !== "link" || d.archivedAt || !link) return { active: false, expiresAt: null };
+  return { active: true, expiresAt: link.expiresAt };
 }
 
 /**

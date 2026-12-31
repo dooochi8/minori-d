@@ -20,6 +20,13 @@ export const blobToDataUrl = (blob: Blob) =>
     reader.readAsDataURL(blob);
   });
 
+/** 2D の描画面を取り出す。ブラウザが面を渡せないとき（メモリ不足など）は、理由を伝えて止める */
+export function context2d(canvas: HTMLCanvasElement, options?: CanvasRenderingContext2DSettings): CanvasRenderingContext2D {
+  const context = canvas.getContext("2d", options);
+  if (!context) throw new Error("画像を描く準備ができませんでした");
+  return context;
+}
+
 /** WebP にする。書き出せないブラウザ（Safari など）では PNG になるので、大きければ JPEG に替える */
 export async function canvasToDataUrl(canvas: HTMLCanvasElement, quality = 0.86): Promise<string> {
   const webp = await toBlob(canvas, "image/webp", quality);
@@ -47,7 +54,7 @@ export async function shrinkImage(
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(nw * f));
     canvas.height = Math.max(1, Math.round(nh * f));
-    canvas.getContext("2d")!.drawImage(img, fullW * crop.l, fullH * crop.t, nw, nh, 0, 0, canvas.width, canvas.height);
+    context2d(canvas).drawImage(img, fullW * crop.l, fullH * crop.t, nw, nh, 0, 0, canvas.width, canvas.height);
     return { src: await canvasToDataUrl(canvas), w: canvas.width, h: canvas.height };
   } finally {
     URL.revokeObjectURL(url);

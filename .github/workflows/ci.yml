@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: CI result
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Set up pnpm
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Install dependencies
+        id: install
+        run: pnpm install --frozen-lockfile
+      - name: Lint
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm lint
+      - name: Check agent guardrails
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm check:harness
+      - name: Check the mistake ledger
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm check:mistakes
+      - name: Check skills
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm check:skills
+      - name: Typecheck
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm typecheck
+      - name: App tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm test:app
+      - name: Harness tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm test:harness
+      - name: Build
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm build

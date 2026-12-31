@@ -39,15 +39,17 @@ async function put(id: string, body: unknown): Promise<number> {
 
 /** 変わったスライドを、1 回に送れる大きさに分ける */
 function chunk(slides: SlideDoc[]): SlideDoc[][] {
-  const chunks: SlideDoc[][] = [[]];
+  let current: SlideDoc[] = [];
+  const chunks = [current];
   let size = 0;
   for (const s of slides) {
     const n = JSON.stringify(s).length;
-    if (size + n > CHUNK_CHARS && chunks.at(-1)!.length) {
-      chunks.push([]);
+    if (size + n > CHUNK_CHARS && current.length) {
+      current = [];
+      chunks.push(current);
       size = 0;
     }
-    chunks.at(-1)!.push(s);
+    current.push(s);
     size += n;
   }
   return chunks;
@@ -85,7 +87,10 @@ export function useEditor(deck: CanvasDeck) {
 
   const undo = useCallback(() => {
     merge.current = null;
-    setState((s) => (s.past.length ? { now: s.past.at(-1)!, past: s.past.slice(0, -1), future: [s.now, ...s.future] } : s));
+    setState((s) => {
+      const previous = s.past.at(-1);
+      return previous ? { now: previous, past: s.past.slice(0, -1), future: [s.now, ...s.future] } : s;
+    });
   }, []);
   const redo = useCallback(() => {
     merge.current = null;

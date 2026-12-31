@@ -6,7 +6,7 @@ import { ICONS } from "./icons";
 import { COLOR_TOKENS, type Color, type El, type ElOf, type SlideDoc, type Theme } from "./schema";
 
 const esc = (s: string) =>
-  s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+  s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c);
 const num = (n: number) => String(Math.round(n * 100) / 100);
 export const cssColor = (c: Color) => (c.startsWith("#") ? c : `var(--t-${c})`);
 

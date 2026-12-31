@@ -1,5 +1,5 @@
 // Step 4 の確かめ方（要件定義 4-2）を試す。取り込み・保存・一覧・アーカイブ・ページ単位の読み出し。
-// 使い方: npm run build && npm start のあと、
+// 使い方: pnpm build && pnpm start のあと、
 //   BASE_URL=http://localhost:3000/ node --env-file=.env.local scripts/check-step4.mjs
 import { readFileSync } from "node:fs";
 import { createClient } from "@libsql/client";

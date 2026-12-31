@@ -25,8 +25,8 @@ describe("ひな形と型", () => {
     const slide = buildSlide("cards", DEFAULT_THEME);
     const to = BUILTIN_THEMES[1].theme;
     const after = refit(slide, to);
-    const title = after.els.find((e) => e.role === "title")!;
-    expect([title.x, title.y]).toEqual([to.masters.content.title.x, to.masters.content.title.y]);
+    const title = after.els.find((e) => e.role === "title");
+    expect([title?.x, title?.y]).toEqual([to.masters.content.title.x, to.masters.content.title.y]);
     expect(after.els.filter((e) => !e.role)).toEqual(slide.els.filter((e) => !e.role));
   });
 });
@@ -80,7 +80,7 @@ describe("おまかせの動き", () => {
   test("見出しが先、カードは左から順に出る", () => {
     const clips = clipsOf(autoAnimate(clearAnimations(cards)));
     expect(clips[0].label).toBe("3 つのポイント");
-    const names = clips.map((c) => c.label).filter((l) => /^ポイント/.test(l));
+    const names = clips.map((c) => c.label).filter((l) => l.startsWith("ポイント"));
     expect(names).toEqual(["ポイント 1", "ポイント 2", "ポイント 3"]);
   });
   test("合わない動きは付けず、保存できる範囲に収まる", () => {
