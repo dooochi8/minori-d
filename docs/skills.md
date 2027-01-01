@@ -52,8 +52,9 @@ minori_v2 と同じスキルを入れています。pstack 69本（2本は既存
 | `search-first`・`security-review`・`verify` | [affaan-m/ECC](https://github.com/affaan-m/ECC)（[MIT](third-party/ecc/LICENSE)）を日本語化・整理したもの |
 | Emil のスキル | [emilkowalski/skills](https://github.com/emilkowalski/skills)。各フォルダの `UPSTREAM.md` と `LICENSE` |
 | Matt Pocock skills | [mattpocock/skills](https://github.com/mattpocock/skills)。`.cursor/skills/skills-lock.json` と `LICENSE` |
+| `grilling` | [mattpocock/skills](https://github.com/mattpocock/skills) を日本語化したもの。フォルダの `references/upstream.md` と `LICENSE` |
 | `smart-docs` | sopaco/deepwiki-rs。フォルダの `UPSTREAM.md` と `LICENSE` |
-| `show-me` | [humanlayer/skills](https://github.com/humanlayer/skills) |
+| `show-me` | [humanlayer/skills](https://github.com/humanlayer/skills)。フォルダの `UPSTREAM.md` と `LICENSE` |
 | そのほか | `dooochi8/dev-base` |
 
 すべて minori_v2 から写しました。minori_v2 専用の `fuzz-release`・`handoff-brief` と、iOS・Expo 用の `write-swift`・`animate-expo` は入れていません。`github-workflow` と `verify` は minori-d 用に書き直しました。minori_v2 の PR を根拠にした「繰り返したミス」の節は外し、[指摘の台帳](harness/mistakes.md) はminori-d の指摘だけで始めます。
