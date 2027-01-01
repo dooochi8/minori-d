@@ -55,3 +55,5 @@
 | 2026-12-31 | #14 | secret-literal | PR レビュー: Google・Turso・Better Auth・GitHub の鍵の形を、禁止ルールが見ていなかった | ルール化 #14 |
 | 2026-12-31 | #14 | lint-suppression | PR レビュー: tests と scripts では、コメント1つで lint を外せた | ルール化 #14 |
 | 2026-12-31 | #14 | check-list-drift | PR レビュー: 検査の一覧が verify・push 前・CI の3か所にあり、ずれを止める試験がなかった | ルール化 #14 |
+| 2027-01-02 | #16 | missing-license | PR レビュー: 外から借りた MIT のスキル `grilling` に LICENSE がなく、出典の表にも載っていなかった | 記録 |
+| 2027-01-02 | #16 | ambiguous-wording | PR レビュー: 「無料枠を使わない」が禁止とも読め、README から自分用のアプリだという説明が消えていた | 一回限り |

@@ -52,6 +52,7 @@ minori_v2 と同じスキルを入れています。pstack 69本（2本は既存
 | `search-first`・`security-review`・`verify` | [affaan-m/ECC](https://github.com/affaan-m/ECC)（[MIT](third-party/ecc/LICENSE)）を日本語化・整理したもの |
 | Emil のスキル | [emilkowalski/skills](https://github.com/emilkowalski/skills)。各フォルダの `UPSTREAM.md` と `LICENSE` |
 | Matt Pocock skills | [mattpocock/skills](https://github.com/mattpocock/skills)。`.cursor/skills/skills-lock.json` と `LICENSE` |
+| `grilling` | [mattpocock/skills](https://github.com/mattpocock/skills) を日本語化したもの。フォルダの `references/upstream.md` と `LICENSE` |
 | `smart-docs` | sopaco/deepwiki-rs。フォルダの `UPSTREAM.md` と `LICENSE` |
 | `show-me` | [humanlayer/skills](https://github.com/humanlayer/skills)。フォルダの `UPSTREAM.md` と `LICENSE` |
 | そのほか | `dooochi8/dev-base` |
