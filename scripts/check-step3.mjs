@@ -34,6 +34,16 @@ async function contextWith(browser, cookieValue) {
     ok("ログインなしの返事に資料の中身がない", !html.includes("HTML で書くスライド") && !html.includes("minori space とは"));
     const s = await (await ctx.request.get(base + "api/auth/get-session")).json();
     ok("ログインなしのセッション API は null", s === null, JSON.stringify(s));
+    await page.goto(base + "login");
+    const logos = await page.evaluate(() => [
+      document.querySelector('link[rel="icon"]')?.href,
+      document.querySelector('link[rel="apple-touch-icon"]')?.href,
+      document.querySelector("main img")?.src,
+    ]);
+    const types = await Promise.all(
+      logos.map(async (url) => (url ? (await ctx.request.get(url, { maxRedirects: 0 })).headers()["content-type"] : "なし")),
+    );
+    ok("ログインなしでもロゴとアイコンが読める", types.every((type) => type?.startsWith("image/")), types.join(", "));
     await ctx.close();
   }
 

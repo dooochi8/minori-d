@@ -5,7 +5,7 @@ import styles from "./shell.module.css";
 export function Brand({ href = "/" }: { href?: string }) {
   return (
     <a className={styles.brand} href={href} aria-label="minori space のホーム">
-      <img src="/brand/minori-mark.webp" width={36} height={32} alt="" />
+      <img src="/brand/minori-space-mark.svg" width={36} height={32} alt="" />
       <span>minori space</span>
     </a>
   );

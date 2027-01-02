@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="1 7.5 126 112">
+  <defs>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2.4"/></filter>
+    <filter id="drop" x="-20%" y="-20%" width="140%" height="160%"><feGaussianBlur stdDeviation="2"/></filter>
+    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#FFFEFA"/><stop offset="1" stop-color="#FFF1DA"/></linearGradient>
+    <linearGradient id="top" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#FEE3A0"/><stop offset="1" stop-color="#F9CC7C"/></linearGradient>
+    <clipPath id="top-edge"><circle cx="64" cy="49" r="41.4"/></clipPath>
+    <linearGradient id="left" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#FDB97A"/><stop offset="1" stop-color="#F59A69"/></linearGradient>
+    <clipPath id="left-edge"><circle cx="42.4" cy="65" r="41.4"/></clipPath>
+    <linearGradient id="right" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#CB6A50"/><stop offset="1" stop-color="#C06650"/></linearGradient>
+    <clipPath id="right-edge"><circle cx="85.6" cy="65" r="41.4"/></clipPath>
+    <linearGradient id="low-left" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#FBC27A"/><stop offset="1" stop-color="#F29A72"/></linearGradient>
+    <clipPath id="low-left-edge"><circle cx="54.6" cy="78" r="41.4"/></clipPath>
+    <linearGradient id="low-right" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#E08A62"/><stop offset="1" stop-color="#CB6B50"/></linearGradient>
+    <clipPath id="low-right-edge"><circle cx="73.4" cy="78" r="41.4"/></clipPath>
+  </defs>
+  <circle cx="73.4" cy="78" r="41.4" fill="#CB6B50"/>
+  <circle cx="54.6" cy="78" r="41.4" fill="#F3A078"/>
+  <circle cx="64" cy="49" r="41.4" fill="url(#top)" fill-opacity="1"/>
+  <g clip-path="url(#top-edge)"><circle cx="64" cy="49" r="41.4" fill="none" stroke="#FFE7A6" stroke-opacity=".6" stroke-width="5" filter="url(#soft)"/></g>
+  <circle cx="42.4" cy="65" r="41.4" fill="url(#left)" fill-opacity="0.88"/>
+  <g clip-path="url(#left-edge)"><circle cx="42.4" cy="65" r="41.4" fill="none" stroke="#FFE7A6" stroke-opacity=".6" stroke-width="5" filter="url(#soft)"/></g>
+  <circle cx="85.6" cy="65" r="41.4" fill="url(#right)" fill-opacity="0.9"/>
+  <g clip-path="url(#right-edge)"><circle cx="85.6" cy="65" r="41.4" fill="none" stroke="#FFE7A6" stroke-opacity=".6" stroke-width="5" filter="url(#soft)"/></g>
+  <circle cx="54.6" cy="78" r="41.4" fill="url(#low-left)" fill-opacity="0.55"/>
+  <g clip-path="url(#low-left-edge)"><circle cx="54.6" cy="78" r="41.4" fill="none" stroke="#FFE7A6" stroke-opacity=".6" stroke-width="5" filter="url(#soft)"/></g>
+  <circle cx="73.4" cy="78" r="41.4" fill="url(#low-right)" fill-opacity="0.5"/>
+  <g clip-path="url(#low-right-edge)"><circle cx="73.4" cy="78" r="41.4" fill="none" stroke="#FFE7A6" stroke-opacity=".6" stroke-width="5" filter="url(#soft)"/></g>
+  <rect x="29" y="55" width="70" height="46" rx="12" fill="#8A3F2B" fill-opacity=".34" filter="url(#drop)"/>
+  <rect x="28" y="52" width="72" height="48" rx="12" fill="url(#paper)"/>
+  <rect x="38.5" y="63.5" width="31" height="8" rx="4" fill="#C4694F"/>
+  <rect x="38.5" y="78.5" width="47" height="6" rx="3" fill="#F3B384"/>
+</svg>
