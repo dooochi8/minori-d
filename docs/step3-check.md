@@ -29,6 +29,6 @@ Better Auth 1.7.30・Drizzle ORM 0.45.4・@libsql/client 0.18.0（手元のフ�
 ## 作りのメモ
 
 - 許可リストの照合は 3 か所：ユーザーを作る前（Better Auth の `databaseHooks.user.create.before`）、セッションを作る前（`session.create.before`）、各ページでセッションを読むとき（`lib/auth/session.ts`）。どれも「確認済みのメール」かつ「`ALLOWED_EMAILS` にある」ときだけ通す
-- `proxy.ts` はクッキーがあるかだけを見てログイン画面に回す。中身の確認はページ側
-- 資料の中身は `<Suspense>` の中でログインを確かめてから読むので、事前に作る静的な外枠（Partial Prerender の shell）には入らない。ログインなし・偽のクッキーで、返事の HTML に資料の文字が入らないことを確かめた
-- 確かめていないこと：Google での実際のログイン、Vercel と Turso での動作（鍵と設定ができてから）
+- ログイン画面に回すのも、中身の確認も、各ページの `requireUser` がする（2027-01-02 に `proxy.ts` をやめた。Cloudflare 用のアダプターでは、Next.js 16 の `proxy.ts` がまだ試験的な対応のため）
+- ページは、ログインを確かめてから返事を始める。ログインなし・偽のクッキーで、返事の HTML に資料の文字が入らないことを確かめた
+- 確かめていないこと：Google での実際のログイン、Cloudflare と Turso の実環境での動作（鍵と設定ができてから）

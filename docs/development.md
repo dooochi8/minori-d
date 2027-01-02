@@ -1,6 +1,6 @@
 # 開発手順
 
-道具と進め方は minori_v2 に合わせています。構成（Next.js・Turso・Vercel）は違うので、Cloudflare・iOS・モノレポ向けの検査は入れていません。
+道具と進め方は minori_v2 に合わせています。構成（Next.js・Turso）は違うので、D1・iOS・モノレポ向けの検査は入れていません。
 
 ## 準備
 
@@ -68,6 +68,14 @@ minori_v2 と同じ oxlint に、Next.js と jsx-a11y の規則を足してい�
 
 `pnpm drive editor` のように選べます。確認が1つも出なかったときも失敗にします。証跡は `.artifacts/drive/<時刻>/` に出て、サーバーの記録（`server.log`）も入ります。Google との行き来は、鍵がないので確かめていません。
 
-## Vercel
+`pnpm drive --cloudflare` は、同じシナリオを Cloudflare Workers の実行環境（workerd）で確かめます。Workers ではファイルの DB が使えないので、[sqld](https://github.com/tursodatabase/libsql/releases)（libSQL のサーバー）が要ります。`SQLD_PATH` に置き場所を入れます。公開先で動くコードを変えたら、こちらでも回します。
 
-`pnpm-lock.yaml` だけでは pnpm 9 か 10 が選ばれます（[Vercel の説明](https://vercel.com/docs/package-managers)）。`package.json` の版を使わせるため、環境変数 `ENABLE_EXPERIMENTAL_COREPACK=1` を入れます。入れないと、手元で試した範囲では pnpm 9 で install が失敗しました（10 は 11 への自動切り替えが効けば通ります）。Vercel の実環境では未確認です。
+## Cloudflare
+
+公開先は Cloudflare Workers です。[OpenNext](https://opennext.js.org/cloudflare) が `next build` の結果を Worker に変えます。`pnpm build:cloudflare` は Worker を作り、`wrangler deploy --dry-run` で組み立てまで確かめます（公開はしません）。公開の手順は [setup-step3.md](setup-step3.md)。
+
+OpenNext の対応がまだ足りないので、次のものは使いません（2027-01-02、`@opennextjs/cloudflare` 1.21.2）。
+
+- `cacheComponents`（`"use cache"`・Partial Prerender）：ページがすべて 500 になった。
+- `proxy.ts`：試験的な対応で、保守の対象外。ログインの確認は各ページの `requireUser` で行う（`tests/page-guard.test.ts` が見張る）。
+- 実行時のファイルの読み取り：Worker にはリポジトリのファイルがない。文字のファイルは `import text from "./file.html?raw"` で組み込む。

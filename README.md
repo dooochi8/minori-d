@@ -49,9 +49,9 @@
 ## いまできること（Step 3）
 
 - Google ログイン（Better Auth）。確認済みのメールを、サーバー側の許可リスト（`ALLOWED_EMAILS`）と照らして本人だけ入れる
-- DB は Drizzle ＋ libSQL（手元は `file:./local.db`、Vercel では Turso）
+- DB は Drizzle ＋ libSQL（手元は `file:./local.db`、公開先では Turso）
 - ログインしていないと `/login?next=…` に回る。戻り先は `/`・`/deck/…`・`/templates` だけ
-- 準備（Google・Turso・Vercel）は `docs/setup-step3.md`
+- 公開先は Cloudflare Workers。準備（Google・Turso・Cloudflare）は `docs/setup-step3.md`
 
 ## いまできること（Step 4）
 

@@ -55,4 +55,4 @@ jobs:
         run: pnpm test:harness
       - name: Build
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: pnpm build
+        run: pnpm build:cloudflare

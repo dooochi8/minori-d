@@ -13,6 +13,8 @@
     "dev": "next dev",
     "prebuild": "node scripts/copy-pdfjs.mjs",
     "build": "next build",
+    "build:cloudflare": "opennextjs-cloudflare build && wrangler deploy --dry-run",
+    "deploy:cloudflare": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
     "start": "next start",
     "lint": "oxlint --deny-warnings .",
     "typecheck": "next typegen && tsc --noEmit",
@@ -26,7 +28,7 @@
     "test:app": "vitest run",
     "test:harness": "node --test tests/harness/*.test.mjs",
     "drive": "node scripts/drive.mjs",
-    "verify": "pnpm lint && pnpm check:harness && pnpm check:mistakes && pnpm check:skills && pnpm typecheck && pnpm test && pnpm build"
+    "verify": "pnpm lint && pnpm check:harness && pnpm check:mistakes && pnpm check:skills && pnpm typecheck && pnpm test && pnpm build:cloudflare"
   },
   "dependencies": {
     "@fontsource-variable/outfit": "^6.0.0",
@@ -44,6 +46,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@opennextjs/cloudflare": "1.21.2",
     "@types/jsdom": "^30.0.0",
     "@types/node": "^24",
     "@types/react": "^19",
@@ -53,6 +56,7 @@
     "oxlint": "^1.83.0",
     "typescript": "^5",
     "vite-tsconfig-paths": "^6.1.1",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "wrangler": "^4.177.0"
   }
 }

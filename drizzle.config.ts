@@ -1,6 +1,6 @@
 import { defineConfig } from "drizzle-kit";
 
-// 手元と Vercel（Turso）に同じマイグレーションを当てる
+// 手元と公開先（Turso）に同じマイグレーションを当てる
 //   pnpm db:generate  … スキーマからマイグレーションを作る
 //   pnpm db:migrate   … DATABASE_URL の DB に当てる（未設定なら file:./local.db）
 export default defineConfig({

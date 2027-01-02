@@ -8,7 +8,7 @@ import { parseTheme } from "./read";
 import { MAX_CANVAS_SLIDES, newId, slideSchema, themeSchema, type SlideDoc, type Theme } from "./schema";
 import { BUILTIN_THEMES } from "./themes";
 
-/** 1 回に返すスライドの大きさ。1 枚の上限（2.5 MB）より大きく、Vercel の関数が返せる 4.5 MB より小さくする */
+/** 1 回に返すスライドの大きさ。1 枚の上限（2.5 MB）より大きく、Worker のメモリ（128 MB）に余裕を残す */
 const PAGE_BYTES = 3 * 1024 * 1024;
 
 /**
