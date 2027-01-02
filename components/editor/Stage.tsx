@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CANVAS_CSS } from "@/lib/canvas/css";
 import { textLayout } from "@/lib/canvas/frame";
-import { motionEnd } from "@/lib/canvas/motion";
+import { playingTime } from "@/lib/canvas/motion";
 import { fontStack, renderSlide } from "@/lib/canvas/render";
 import { MAX_TEXT, type Color, type El, type SlideDoc, type Theme } from "@/lib/canvas/schema";
 import { SLIDE_HEIGHT, SLIDE_WIDTH } from "@/lib/deck/types";
@@ -104,8 +104,7 @@ export function Stage({ doc, theme, page, selected, onSelect, onRects, editing, 
   // 再生は、いちばん遅い動きが終わったら止める
   useEffect(() => {
     if (!playing) return;
-    const end = Math.max(0, ...doc.els.map((e) => (e.an ? motionEnd(e.an) : 0)));
-    const id = window.setTimeout(onStop, end * 1000 + 700);
+    const id = window.setTimeout(onStop, playingTime(doc.els) * 1000 + 700);
     return () => window.clearTimeout(id);
   }, [playing, doc, onStop]);
 

@@ -112,6 +112,41 @@ try {
   assert.ok((await find()).slide.els.filter((e) => e.an).length > 2);
   step("おまかせで動きが付く");
 
+  // 動きの例：部品を選ぶ前から動いて見え、止められる。選ぶと、その部品に付く
+  const samples = page.getByTestId("motion-kinds");
+  const running = () =>
+    samples.evaluate((el) => [...el.querySelectorAll("span")].flatMap((x) => x.shadowRoot?.firstElementChild?.getAnimations({ subtree: true }) ?? []).length);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await samples.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(600);
+  assert.ok((await running()) > 0, "例が動いていない");
+  assert.ok(await samples.getByRole("button").first().isDisabled());
+  const shelves = page.getByRole("group", { name: "動きの種類" }).getByRole("button");
+  const names = new Set();
+  for (const shelf of await shelves.all()) {
+    await shelf.click();
+    await page.waitForTimeout(900);
+    await shot(`motion-${await shelf.innerText()}`);
+    for (const name of await samples.getByRole("button").evaluateAll((list) => list.map((x) => x.getAttribute("aria-label")))) names.add(name);
+  }
+  assert.equal(names.size, 28);
+  await page.getByLabel("例を動かす").uncheck();
+  assert.equal(await running(), 0);
+  await page.getByLabel("例を動かす").check();
+  step("28 種類の動きを、動く例で見られて、止められる");
+
+  await page.mouse.click(...at(before.x + 20, before.y + 20));
+  await page.getByRole("button", { name: "おすすめ" }).click();
+  await samples.getByRole("button", { name: /^ポップイン/ }).click();
+  await saved();
+  assert.equal((await find()).el.an.k, "pop");
+  await page.getByText("いまは「ポップイン」です").waitFor();
+  await page.waitForTimeout(900);
+  await samples.scrollIntoViewIfNeeded();
+  await shot("motion-selected");
+  step("例を選ぶと、選んだ部品にその動きが付く");
+
   // 型を替える
   await page.getByRole("tab", { name: "型" }).click();
   await page.getByRole("button", { name: /シンプル/ }).click();

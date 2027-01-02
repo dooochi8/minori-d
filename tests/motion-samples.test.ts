@@ -1,0 +1,58 @@
+import { describe, expect, test } from "vitest";
+import { CANVAS_CSS } from "@/lib/canvas/css";
+import { buildSlide, icon, LAYOUT_KEYS, shape, text } from "@/lib/canvas/layouts";
+import { MOTION_KEYS, motionFits, playingTime, suitedMotions } from "@/lib/canvas/motion";
+import { renderCard } from "@/lib/canvas/render";
+import { motionSample, SAMPLE_SIZE } from "@/lib/canvas/samples";
+import { BUILTIN_THEMES, DEFAULT_THEME } from "@/lib/canvas/themes";
+
+const box = { x: 0, y: 0, w: 300, h: 80 };
+
+describe("動きの例", () => {
+  test.each(MOTION_KEYS)("%s：その動きだけが付いた例があり、舞台からはみ出さず、くり返しを待たせない", (kind) => {
+    const els = motionSample(kind);
+    const moving = els.filter((e) => e.an);
+    expect(moving.length).toBeGreaterThan(0);
+    for (const e of moving) expect([e.an?.k, motionFits(kind, e)]).toEqual([kind, true]);
+    for (const e of els) expect(e.x >= 0 && e.y >= 0 && e.x + e.w <= SAMPLE_SIZE.w && e.y + e.h <= SAMPLE_SIZE.h, e.id).toBe(true);
+    expect(playingTime(els)).toBeLessThan(10);
+  });
+
+  test("資料と同じ描き方で、型の色を使う", () => {
+    for (const { theme } of BUILTIN_THEMES) {
+      const html = renderCard(motionSample("pop"), theme, SAMPLE_SIZE);
+      expect(html).toContain("m-pop");
+      expect(html).toContain(theme.colors.accent);
+      expect(html).toContain("width:320px;height:180px");
+    }
+  });
+});
+
+test("矢印は、見えてくる途中でも矢印の形のまま", () => {
+  const points = (css: string) => css.split(",").length;
+  const arrow = points(/\.shape\.arrow\{clip-path:polygon\((.+)\)\}/.exec(CANVAS_CSS)?.[1] ?? "");
+  for (const k of ["wipe", "rise"]) {
+    expect(points(new RegExp(`m-${k}-arrow\\{from\\{clip-path:polygon\\((.+)\\)\\}\\}`).exec(CANVAS_CSS)?.[1] ?? "")).toBe(arrow);
+    expect(CANVAS_CSS).toContain(`.dd-animate .arrow.m-${k}{animation-name:m-${k}-arrow}`);
+  }
+  expect(arrow).toBe(5);
+});
+
+describe("おすすめの動き", () => {
+  test("ひな形のどの部品にも、付けられる動きだけを 2 つ以上すすめる", () => {
+    for (const el of LAYOUT_KEYS.flatMap((key) => buildSlide(key, DEFAULT_THEME).els)) {
+      const kinds = suitedMotions(el);
+      expect(kinds.length, `${el.t} ${el.id}`).toBeGreaterThanOrEqual(2);
+      expect(kinds.every((k) => motionFits(k, el))).toBe(true);
+    }
+  });
+
+  test("中身に合わせて変わる", () => {
+    expect(suitedMotions(text("1,200人", box))[0]).toBe("count");
+    expect(suitedMotions(text("2027年の進め方を決める", box))).not.toContain("count");
+    expect(suitedMotions(text("大事な所", box))).toContain("mark");
+    expect(suitedMotions(shape("次へ", box, { shape: "arrow" }))[0]).toBe("wipe");
+    expect(suitedMotions(icon("cursor", box))[0]).toBe("move");
+    expect(suitedMotions(icon("check", box))[0]).toBe("draw");
+  });
+});

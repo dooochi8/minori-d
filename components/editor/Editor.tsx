@@ -406,6 +406,7 @@ function EditorScreen({ deck }: { deck: CanvasDeck }) {
           {tab === "motion" && (
             <MotionPanel
               doc={doc}
+              theme={theme}
               selected={selected}
               onSelect={select}
               onSlide={onSlide}
