@@ -25,6 +25,7 @@ const SCENARIOS = {
   editor: { script: "check-editor.mjs", entry: "" },
   templates: { script: "check-templates.mjs", entry: "" },
   export: { script: "check-export.mjs", entry: "" },
+  motion: { script: "check-motion.mjs", entry: "" },
 };
 
 const freePort = () =>

@@ -5,6 +5,7 @@ import { Shell } from "@/components/app/Shell";
 import { DeckThumb } from "@/components/deck/SlideView";
 import { ArchiveButton } from "@/components/library/ArchiveButton";
 import { ImportPanel } from "@/components/library/ImportPanel";
+import { MotionImport } from "@/components/library/MotionImport";
 import { NewDeck } from "@/components/library/NewDeck";
 import { requireUser } from "@/lib/auth/session";
 import { listDecks } from "@/lib/deck/store";
@@ -37,6 +38,7 @@ async function Library({ searchParams }: { searchParams: PageProps<"/">["searchP
         </div>
         <div className={styles.actions}>
           <ImportPanel />
+          <MotionImport />
           <NewDeck />
         </div>
       </div>

@@ -65,6 +65,7 @@ minori_v2 と同じ oxlint に、Next.js と jsx-a11y の規則を足してい�
 | `editor` | 編集画面、自動保存、競合 |
 | `templates` | PowerPoint・PDF から会社の型を作る |
 | `export` | PowerPoint・PDF への書き出し |
+| `motion` | 動きつきスライドの JSON の取り込み |
 
 `pnpm drive editor` のように選べます。確認が1つも出なかったときも失敗にします。証跡は `.artifacts/drive/<時刻>/` に出て、サーバーの記録（`server.log`）も入ります。Google との行き来は、鍵がないので確かめていません。
 
