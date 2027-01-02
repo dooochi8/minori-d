@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { CANVAS_CSS } from "@/lib/canvas/css";
-import { buildSlide, icon, LAYOUT_KEYS, shape, text } from "@/lib/canvas/layouts";
+import { buildSlide, LAYOUT_KEYS } from "@/lib/canvas/layouts";
+import { icon, shape, text } from "@/lib/canvas/parts";
 import { MOTION_KEYS, motionFits, playingTime, suitedMotions } from "@/lib/canvas/motion";
 import { renderCard } from "@/lib/canvas/render";
 import { motionSample, SAMPLE_SIZE } from "@/lib/canvas/samples";

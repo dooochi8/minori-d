@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { autoAnimate, changeSpeed, clearAnimations, clipsOf, moveClip } from "@/lib/canvas/auto";
-import { buildSlide, LAYOUT_KEYS, refit, shape, text } from "@/lib/canvas/layouts";
+import { buildSlide, LAYOUT_KEYS, refit } from "@/lib/canvas/layouts";
+import { shape, text } from "@/lib/canvas/parts";
 import { MOTION_CSS, MOTION_KEYS, motionEnd, motionFits } from "@/lib/canvas/motion";
 import { inFrame, slideHeading } from "@/lib/canvas/frame";
 import { CANVAS_OPEN } from "@/lib/canvas/css";
@@ -141,5 +142,12 @@ describe("おまかせの動き", () => {
     const moved = clipsOf(moveClip(d, 0, 1));
     expect(moved[1].label).toBe(clipsOf(d)[0].label);
     expect(clipsOf(clearAnimations(d))).toEqual([]);
+  });
+
+  test("順番を替えても、同時に出るほかの部品はそろったまま", () => {
+    const d = doc([0.5, 0.5, 0.5, 1].map((at, i) => ({ ...text(`${i}`, box), an: { k: "up", d: at, t: 0.7 } })));
+    const delays = (x: SlideDoc) => x.els.map((e) => e.an?.d);
+    expect(delays(moveClip(d, 3, 2))).toEqual([0.5, 0.5, 1, 0.5]);
+    expect(delays(moveClip(d, 2, 1))).toEqual([0.5, 0.7, 0.5, 1.2]);
   });
 });

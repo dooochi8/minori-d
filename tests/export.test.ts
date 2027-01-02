@@ -1,15 +1,16 @@
 // @vitest-environment jsdom
-import { readFileSync } from "node:fs";
 import { strFromU8, unzipSync } from "fflate";
 import { describe, expect, test } from "vitest";
 import { readPptx } from "@/lib/brand/pptx";
 import { ICONS } from "@/lib/canvas/icons";
-import { buildSlide, icon, LAYOUT_KEYS, shape, text } from "@/lib/canvas/layouts";
+import { buildSlide, LAYOUT_KEYS } from "@/lib/canvas/layouts";
+import { icon, shape, text } from "@/lib/canvas/parts";
 import { MOTION_KEYS } from "@/lib/canvas/motion";
 import type { El, SlideDoc, Theme } from "@/lib/canvas/schema";
 import { BUILTIN_THEMES, DEFAULT_THEME } from "@/lib/canvas/themes";
 import { parsePath } from "@/lib/export/path";
 import { buildPptx, pptxName, type ReadPicture } from "@/lib/export/pptx";
+import { companyTheme } from "./fixtures/company";
 
 const box = { x: 100, y: 100, w: 300, h: 80 };
 const slide = (els: El[], more: Partial<SlideDoc> = {}): SlideDoc => ({ id: "s1", master: "content", notes: "", els, ...more });
@@ -40,10 +41,9 @@ describe("PowerPoint の中身のつじつま", () => {
       { id: "r", t: "ring", ...box, p: 40, fs: 20, c: "accent", an: { k: "draw", d: 0, t: 1 } },
     ], { bg: "surface" }),
   ];
-  const company = async () => (await readPptx(new Uint8Array(readFileSync("tests/fixtures/sample-brand.pptx")), async () => ({ src: PNG, w: 200, h: 100 }), "架空の会社.pptx")).theme;
   test.each([
     ...BUILTIN_THEMES.map((b) => [b.theme.name, async () => b.theme] as const),
-    ["会社の型", company] as const,
+    ["会社の型", companyTheme] as const,
   ])("%s：参照する先が全部あり、番号が重ならない", async (_, read) => {
     const theme = await read();
     const { files, xml } = await make(everything(theme), { theme });
@@ -64,7 +64,7 @@ describe("PowerPoint の中身のつじつま", () => {
   });
 
   test("会社の型で書き出したファイルを読み直すと、同じ型に戻る", async () => {
-    const theme = await company();
+    const theme = await companyTheme();
     const { bytes } = await make([buildSlide("cover", theme), buildSlide("bullets", theme)], { theme });
     const again = (await readPptx(bytes, async () => ({ src: PNG, w: 200, h: 100 }), "架空の会社.pptx")).theme;
     expect(again.colors).toMatchObject({ bg: theme.colors.bg, ink: theme.colors.ink, accent: theme.colors.accent, accent2: theme.colors.accent2 });

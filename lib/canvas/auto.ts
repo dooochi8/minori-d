@@ -89,6 +89,9 @@ function ownKind(e: El, unit: Unit): MotionKey | null {
 
 const round = (n: number) => Math.round(n * 100) / 100;
 
+const STAGED: MotionKey[] = ["hold", "ripple", "move", "spot"];
+export const isStaged = (doc: SlideDoc): boolean => doc.els.some((e) => e.an && STAGED.includes(e.an.k));
+
 export function autoAnimate(doc: SlideDoc, style: AutoStyle = "flow"): SlideDoc {
   const rows = rowsOf(unitsOf(doc.els));
   const length = style === "flow" ? 0.7 : 0.9;
@@ -166,8 +169,9 @@ export function clipsOf(doc: SlideDoc): Clip[] {
 export function moveClip(doc: SlideDoc, from: number, to: number): SlideDoc {
   const clips = clipsOf(doc);
   if (!clips[from] || !clips[to] || from === to) return doc;
-  const times = clips.map((c) => c.an.d);
-  for (let i = 1; i < times.length; i++) if (times[i] - times[i - 1] < 0.05) times[i] = round(times[i - 1] + 0.2);
+  const first = Math.min(from, to);
+  const tied = Math.abs(clips[from].an.d - clips[to].an.d) < 0.05;
+  const times = clips.map((c, i) => (tied && i > first ? round(c.an.d + 0.2) : c.an.d));
   const order = [...clips];
   order.splice(to, 0, ...order.splice(from, 1));
   const at = new Map(order.flatMap((c, i) => c.ids.map((id) => [id, Math.min(times[i], MAX_DELAY)] as const)));

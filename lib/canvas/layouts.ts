@@ -2,34 +2,16 @@
  * スライドのひな形。型（Theme）の見出しと本文の場所から組むので、会社の型を当てると、その場所・大きさで作られる。
  */
 import { autoAnimate } from "./auto";
-import { newId, type Color, type El, type ElOf, type MasterKey, type SlideDoc, type Slot, type Theme } from "./schema";
-import type { IconName } from "./icons";
+import { columns, fromSlot, heading, icon, lead, pick, shape, size, text, type Box } from "./parts";
+import { SCENES } from "./scenes";
+import { newId, type El, type MasterKey, type SlideDoc, type Theme } from "./schema";
 
-type Box = { x: number; y: number; w: number; h: number };
-type TextOpts = Partial<Omit<ElOf<"text">, "t" | "id" | "s">>;
-type ShapeOpts = Partial<Omit<ElOf<"shape">, "t" | "id" | "s">>;
-
-export const text = (s: string, box: Box, o: TextOpts = {}): ElOf<"text"> => ({ id: newId(), t: "text", s, fs: 24, c: "ink", ...box, ...o });
-export const shape = (s: string, box: Box, o: ShapeOpts = {}): ElOf<"shape"> => ({
-  id: newId(), t: "shape", shape: "rect", s, fs: 24, c: "ink", fill: "surface", r: 20, ...box, ...o,
-});
-export const icon = (n: IconName, box: Box, c: Color = "accent"): ElOf<"icon"> => ({ id: newId(), t: "icon", n, c, ...box });
-
-const fromSlot = (s: Slot): TextOpts => ({ fs: s.fs, c: s.c, b: s.b, al: s.al, va: s.va });
-const heading = (theme: Theme, master: MasterKey, s: string) =>
-  text(s, pick(theme.masters[master].title), { ...fromSlot(theme.masters[master].title), role: "title", font: "heading" });
-const lead = (theme: Theme, master: MasterKey, s: string) =>
-  text(s, pick(theme.masters[master].body), { ...fromSlot(theme.masters[master].body), role: "subtitle" });
-const pick = ({ x, y, w, h }: Box): Box => ({ x, y, w, h });
-
-function columns(area: Box, n: number, gap: number): Box[] {
-  const w = (area.w - gap * (n - 1)) / n;
-  return Array.from({ length: n }, (_, i) => ({ x: area.x + i * (w + gap), y: area.y, w, h: area.h }));
-}
-/** 本文の文字の大きさ。型の指定が大きすぎ・小さすぎても、ひな形が崩れない範囲にする */
-const size = (theme: Theme) => Math.min(Math.max(theme.masters.content.body.fs, 20), 28);
-
-type Layout = { name: string; group: string; build: (theme: Theme) => { master: MasterKey; els: El[] } };
+export type Layout = {
+  name: string;
+  group: string;
+  use: string;
+  build: (theme: Theme) => { master: MasterKey; els: El[] };
+};
 const content = (title: string, build: (area: Box, theme: Theme) => El[]) => (theme: Theme) => ({
   master: "content" as const,
   els: [heading(theme, "content", title), ...build(pick(theme.masters.content.body), theme)],
@@ -37,27 +19,28 @@ const content = (title: string, build: (area: Box, theme: Theme) => El[]) => (th
 
 export const LAYOUTS = {
   cover: {
-    name: "表紙", group: "はじめ・区切り",
+    name: "表紙", group: "はじめ・区切り", use: "資料の 1 枚目。名前と日付を置く",
     build: (th) => ({ master: "cover", els: [heading(th, "cover", "資料のタイトル"), lead(th, "cover", "サブタイトルや日付")] }),
   },
   section: {
-    name: "章の扉", group: "はじめ・区切り",
+    name: "章の扉", group: "はじめ・区切り", use: "話が変わる所で、ひと区切り付ける",
     build: (th) => ({ master: "section", els: [heading(th, "section", "章のタイトル"), lead(th, "section", "この章で話すこと")] }),
   },
   message: {
-    name: "ひとこと", group: "はじめ・区切り",
+    name: "ひとこと", group: "はじめ・区切り", use: "1 枚に 1 つだけ、伝えたいことを大きく置く",
     build: content("いちばん伝えたいこと", (a) => [
       text("ここに **大事なひとこと** を書きます", { ...a, h: a.h * 0.8 }, { fs: 52, b: true, al: "center", va: "middle", font: "heading" }),
     ]),
   },
+  ...SCENES,
   bullets: {
-    name: "箇条書き", group: "文章",
+    name: "箇条書き", group: "文章", use: "要点を 3〜5 個ならべる",
     build: content("見出し", (a, th) => [
       text("1 つ目のポイント\n2 つ目のポイント\n3 つ目のポイント", a, { ...fromSlot(th.masters.content.body), fs: size(th) + 2, list: true }),
     ]),
   },
   twoCols: {
-    name: "2 つを比べる", group: "文章",
+    name: "2 つを比べる", group: "文章", use: "いままでとこれから、A と B の違いを見せる",
     build: content("2 つを比べる", (a, th) =>
       columns({ ...a, h: Math.min(a.h, 420) }, 2, 32).flatMap((b, i) => {
         const g = newId("g");
@@ -70,7 +53,7 @@ export const LAYOUTS = {
     ),
   },
   imageText: {
-    name: "画像と文章", group: "文章",
+    name: "画像と文章", group: "文章", use: "画面や写真を、説明と並べる",
     build: content("画像と文章", (a, th) => {
       const [l, r] = columns(a, 2, 40);
       return [
@@ -80,7 +63,7 @@ export const LAYOUTS = {
     }),
   },
   cards: {
-    name: "カード 3 つ", group: "図",
+    name: "カード 3 つ", group: "図", use: "同じ重さの要点を、アイコンつきで並べる",
     build: content("3 つのポイント", (a, th) =>
       columns({ ...a, h: Math.min(a.h, 380) }, 3, 28).flatMap((b, i) => {
         const g = newId("g");
@@ -94,7 +77,7 @@ export const LAYOUTS = {
     ),
   },
   steps: {
-    name: "手順", group: "図",
+    name: "手順", group: "図", use: "進める順番を、左から右へ見せる",
     build: content("進め方", (a, th) =>
       columns({ ...a, h: Math.min(a.h, 360) }, 4, 12).flatMap((b, i) => [
         shape(`STEP ${i + 1}`, { ...b, h: 84 }, { shape: "arrow", fill: i === 3 ? "accent" : "soft", c: i === 3 ? "onAccent" : "ink", b: true, fs: 24, r: 0 }),
@@ -103,7 +86,7 @@ export const LAYOUTS = {
     ),
   },
   numbers: {
-    name: "数字 3 つ", group: "数字",
+    name: "数字 3 つ", group: "数字", use: "結果の数字を大きく見せる",
     build: content("数字で見る", (a) =>
       columns({ ...a, h: Math.min(a.h, 320) }, 3, 28).flatMap((b, i) => {
         const g = newId("g");
@@ -116,19 +99,19 @@ export const LAYOUTS = {
     ),
   },
   barChart: {
-    name: "棒グラフ", group: "数字",
+    name: "棒グラフ", group: "数字", use: "量の大小や、月ごとの変化を比べる",
     build: content("棒グラフ", (a) => [
       { id: newId(), t: "chart", kind: "bar", ...a, fs: 22, c: "accent", unit: "件", rows: [{ l: "4月", v: 20 }, { l: "5月", v: 35 }, { l: "6月", v: 48 }, { l: "7月", v: 62 }] },
     ]),
   },
   lineChart: {
-    name: "折れ線グラフ", group: "数字",
+    name: "折れ線グラフ", group: "数字", use: "増え方・減り方の流れを見せる",
     build: content("折れ線グラフ", (a) => [
       { id: newId(), t: "chart", kind: "line", ...a, fs: 22, c: "accent", unit: "%", rows: [{ l: "4月", v: 20 }, { l: "5月", v: 35 }, { l: "6月", v: 41 }, { l: "7月", v: 62 }] },
     ]),
   },
   ring: {
-    name: "割合の輪", group: "数字",
+    name: "割合の輪", group: "数字", use: "全体のうちのどれくらいかを 1 つ見せる",
     build: content("割合で見る", (a, th) => {
       const d = Math.min(a.h, 400);
       return [
@@ -138,13 +121,13 @@ export const LAYOUTS = {
     }),
   },
   table: {
-    name: "表", group: "数字",
+    name: "表", group: "数字", use: "項目ごとに、細かく比べる",
     build: content("表", (a, th) => [
       { id: newId(), t: "table", ...a, h: Math.min(a.h, 340), fs: Math.min(size(th), 22), c: "ink", rows: [["項目", "A 案", "B 案"], ["費用", "小さい", "大きい"], ["期間", "1 か月", "3 か月"], ["向いている場面", "まず試す", "全社で使う"]] },
     ]),
   },
   blank: {
-    name: "見出しだけ", group: "はじめ・区切り",
+    name: "見出しだけ", group: "はじめ・区切り", use: "見出しだけを置いて、あとは自由に組む",
     build: content("見出し", () => []),
   },
 } as const satisfies Record<string, Layout>;
@@ -152,10 +135,9 @@ export const LAYOUTS = {
 export type LayoutKey = keyof typeof LAYOUTS;
 export const LAYOUT_KEYS = Object.keys(LAYOUTS) as LayoutKey[];
 
-/** ひな形から 1 枚を作る。おまかせの動きを付けておく */
 export function buildSlide(key: LayoutKey, theme: Theme): SlideDoc {
-  const { master, els } = LAYOUTS[key].build(theme);
-  return autoAnimate({ id: newId("s"), master, notes: "", els });
+  const doc: SlideDoc = { id: newId("s"), notes: "", ...LAYOUTS[key].build(theme) };
+  return key in SCENES ? doc : autoAnimate(doc);
 }
 
 /**

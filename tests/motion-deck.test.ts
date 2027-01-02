@@ -3,13 +3,13 @@ import { readFileSync } from "node:fs";
 import { gzipSync, strToU8 } from "fflate";
 import { beforeAll, describe, expect, test } from "vitest";
 import { contrast } from "@/lib/brand/color";
-import { readPptx } from "@/lib/brand/pptx";
 import { MOTION_KEYS, MOTIONS } from "@/lib/canvas/motion";
 import { slideSchema, type Color, type El, type ElOf, type SlideDoc, type Theme } from "@/lib/canvas/schema";
 import { BUILTIN_THEMES, DEFAULT_THEME } from "@/lib/canvas/themes";
 import { hexOf } from "@/lib/export/paint";
 import { fitToTheme } from "@/lib/motion-deck/fit";
 import { parseColor, readMotionDeck } from "@/lib/motion-deck/read";
+import { companyTheme } from "./fixtures/company";
 
 const PNG = "data:image/png;base64,iVBORw0KGgo=";
 const embed = async (src: string) => (src.startsWith("data:image/png") ? src : null);
@@ -17,8 +17,6 @@ const sample = readFileSync("tests/fixtures/sample-motion.json", "utf8");
 const at = { x: 0, y: 126, w: 350, h: 200 };
 const deck = (...els: unknown[]) => JSON.stringify([{ id: "s1", note: "", els }]);
 const only = async (el: object) => (await readMotionDeck(deck({ id: "a", ...at, ...el }), embed)).slides[0].els[0];
-const company = async (): Promise<Theme> =>
-  (await readPptx(new Uint8Array(readFileSync("tests/fixtures/sample-brand.pptx")), async () => ({ src: PNG, w: 200, h: 100 }), "架空の会社.pptx")).theme;
 
 test("見本の資料を読み、入れられないものを数える", async () => {
   const { title, slides, changes } = await readMotionDeck(sample, embed);
@@ -141,7 +139,7 @@ test.each([
   await expect(readMotionDeck(text, embed)).rejects.toThrow(message);
 });
 
-const themes = [...BUILTIN_THEMES.map((b) => [b.theme.name, async () => b.theme] as const), ["会社の型", company] as const];
+const themes = [...BUILTIN_THEMES.map((b) => [b.theme.name, async () => b.theme] as const), ["会社の型", companyTheme] as const];
 const fit = (theme: Theme, matchColors: boolean, slide: Partial<SlideDoc> & { els: El[] }) =>
   fitToTheme([{ id: "s", master: "content", notes: "", ...slide }], theme, { matchColors })[0];
 const words = (id: string, c: Color, more: object = {}): El => ({ id, t: "text", s: id, x: 200, y: 400, w: 300, h: 60, fs: 22, c, al: "left", ...more });

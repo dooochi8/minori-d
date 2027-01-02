@@ -1,11 +1,11 @@
-import { icon, shape, text } from "./layouts";
-import { defaultLength, type MotionKey } from "./motion";
+import { icon, on, shape, text } from "./parts";
+import type { MotionKey } from "./motion";
 import type { Anim, Color, El } from "./schema";
 
 export const SAMPLE_SIZE = { w: 320, h: 180 };
 const START = 0.3;
 
-const withMotion = <T extends El>(el: T, k: MotionKey, an: Partial<Anim> = {}): T => ({ ...el, an: { k, d: START, t: defaultLength(k, el), ...an } });
+const withMotion = <T extends El>(el: T, k: MotionKey, an: Partial<Anim> = {}): T => on(el, k, START, an);
 
 const middle = (w: number, h: number) => ({ x: (SAMPLE_SIZE.w - w) / 2, y: (SAMPLE_SIZE.h - h) / 2, w, h });
 const words = (s: string, fs = 44) => text(s, middle(300, 72), { fs, b: true, al: "center", va: "middle", font: "heading" });
