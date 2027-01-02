@@ -10,7 +10,6 @@ export type Layout = {
   name: string;
   group: string;
   use: string;
-  timed?: true;
   build: (theme: Theme) => { master: MasterKey; els: El[] };
 };
 const content = (title: string, build: (area: Box, theme: Theme) => El[]) => (theme: Theme) => ({
@@ -137,9 +136,8 @@ export type LayoutKey = keyof typeof LAYOUTS;
 export const LAYOUT_KEYS = Object.keys(LAYOUTS) as LayoutKey[];
 
 export function buildSlide(key: LayoutKey, theme: Theme): SlideDoc {
-  const { build, timed }: Layout = LAYOUTS[key];
-  const doc: SlideDoc = { id: newId("s"), notes: "", ...build(theme) };
-  return timed ? doc : autoAnimate(doc);
+  const doc: SlideDoc = { id: newId("s"), notes: "", ...LAYOUTS[key].build(theme) };
+  return key in SCENES ? doc : autoAnimate(doc);
 }
 
 /**

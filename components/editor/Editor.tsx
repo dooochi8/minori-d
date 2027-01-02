@@ -16,6 +16,7 @@ import { ApiError, loadDeck } from "./deck-api";
 import { SlidePlayer } from "@/components/motion/MotionPlayer";
 import { MotionPanel } from "./MotionPanel";
 import { PartPanel } from "./PartPanel";
+import { SamplesToggle } from "./SamplesToggle";
 import { Stage } from "./Stage";
 import type { SaveState } from "./saver";
 import { editSlide, useEditor } from "./useEditor";
@@ -431,7 +432,7 @@ function EditorScreen({ deck }: { deck: CanvasDeck }) {
           <h2>スライドを足す</h2>
           <button type="button" className="btn quiet small" onClick={() => layoutDialog.current?.close()}>閉じる</button>
         </div>
-        {layoutOpen && <LayoutPicker theme={theme} onPick={addSlide} />}
+        {layoutOpen && <LayoutPicker theme={theme} samplesMoving={samplesMoving} onSamplesMoving={setSamplesMoving} onPick={addSlide} />}
       </dialog>
     </div>
   );
@@ -458,13 +459,19 @@ function ThemePanel({ choices: { templates, error }, onPick }: { choices: Return
 
 function LayoutThumb({ theme, layout, playing }: { theme: Theme; layout: LayoutKey; playing: boolean }) {
   const doc = useMemo(() => buildSlide(layout, theme), [layout, theme]);
-  return <SlidePlayer doc={doc} theme={theme} playing={playing} />;
+  return <SlidePlayer doc={doc} theme={theme} page={3} playing={playing} />;
 }
 
-function LayoutPicker({ theme, onPick }: { theme: CanvasDeck["theme"]; onPick: (key: LayoutKey) => void }) {
+function LayoutPicker({ theme, samplesMoving, onSamplesMoving, onPick }: {
+  theme: Theme;
+  samplesMoving: boolean;
+  onSamplesMoving: (on: boolean) => void;
+  onPick: (key: LayoutKey) => void;
+}) {
   const groups = useMemo(() => [...new Set(LAYOUT_KEYS.map((k) => LAYOUTS[k].group))], []);
-  const [aimed, setAimed] = useState<LayoutKey | null>(null);
-  return groups.map((g) => (
+  const [pointed, setPointed] = useState<LayoutKey | null>(null);
+  const [focused, setFocused] = useState<LayoutKey | null>(null);
+  const shelves = groups.map((g) => (
     <section key={g} className={styles.layouts}>
       <h3>{g}</h3>
       <div>
@@ -473,12 +480,12 @@ function LayoutPicker({ theme, onPick }: { theme: CanvasDeck["theme"]; onPick: (
             key={k}
             type="button"
             onClick={() => onPick(k)}
-            onPointerEnter={() => setAimed(k)}
-            onPointerLeave={() => setAimed(null)}
-            onFocus={() => setAimed(k)}
-            onBlur={() => setAimed(null)}
+            onPointerEnter={() => setPointed(k)}
+            onPointerLeave={() => setPointed(null)}
+            onFocus={() => setFocused(k)}
+            onBlur={() => setFocused(null)}
           >
-            <span><LayoutThumb theme={theme} layout={k} playing={k in SCENES || k === aimed} /></span>
+            <span><LayoutThumb theme={theme} layout={k} playing={(samplesMoving && k in SCENES) || k === pointed || k === focused} /></span>
             {LAYOUTS[k].name}
             <small>{LAYOUTS[k].use}</small>
           </button>
@@ -486,6 +493,12 @@ function LayoutPicker({ theme, onPick }: { theme: CanvasDeck["theme"]; onPick: (
       </div>
     </section>
   ));
+  return (
+    <>
+      <SamplesToggle moving={samplesMoving} onMoving={onSamplesMoving} />
+      {shelves}
+    </>
+  );
 }
 
 function SaveBadge({ save, onRetry }: { save: SaveState; onRetry: () => void }) {

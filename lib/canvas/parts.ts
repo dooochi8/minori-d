@@ -1,4 +1,5 @@
-import { newId, type Color, type ElOf, type MasterKey, type Slot, type Theme } from "./schema";
+import { defaultLength, type MotionKey } from "./motion";
+import { newId, type Anim, type Color, type El, type ElOf, type MasterKey, type Slot, type Theme } from "./schema";
 import type { IconName } from "./icons";
 
 export type Box = { x: number; y: number; w: number; h: number };
@@ -23,3 +24,5 @@ export function columns(area: Box, n: number, gap: number): Box[] {
   return Array.from({ length: n }, (_, i) => ({ x: area.x + i * (w + gap), y: area.y, w, h: area.h }));
 }
 export const size = (theme: Theme) => Math.min(Math.max(theme.masters.content.body.fs, 20), 28);
+
+export const on = <T extends El>(el: T, k: MotionKey, d: number, an: Partial<Anim> = {}): T => ({ ...el, an: { k, d, t: defaultLength(k, el), ...an } });

@@ -1,6 +1,6 @@
 import { SLIDE_HEIGHT, SLIDE_WIDTH } from "@/lib/deck/types";
 import { CELL, LINE_HEIGHT, LIST, SAID } from "./metrics";
-import type { El, ElOf, SlideDoc } from "./schema";
+import { FONT, type El, type ElOf, type SlideDoc } from "./schema";
 
 type TextEl = ElOf<"text"> | ElOf<"shape">;
 
@@ -72,3 +72,11 @@ export function slideHeading(doc: SlideDoc): string {
 }
 /** 名前のないスライドは、並びの番号で呼ぶ。番号は並べ替えで変わるので、保存せずに出すときに付ける */
 export const slideName = (heading: string, index: number) => heading || `ページ ${index}`;
+
+export function scaled(el: El, by: number, x: number, y: number): El {
+  const next: El = { ...el, x, y, w: el.w * by, h: el.h * by };
+  if ("fs" in next) next.fs = Math.max(Math.round(next.fs * by * 10) / 10, FONT.min);
+  if ("r" in next && next.r !== undefined) next.r *= by;
+  if (next.an?.k === "move") next.an = { ...next.an, fx: (next.an.fx ?? 0) * by, fy: (next.an.fy ?? 0) * by };
+  return next;
+}

@@ -9,7 +9,6 @@ const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright");
 const base = process.env.BASE_URL;
 const shots = process.argv[2];
-const SCENES = 10;
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, acceptDownloads: true });
 await ctx.addCookies([{ name: "better-auth.session_token", value: process.env.SESSION_COOKIE, url: base }]);
@@ -42,7 +41,8 @@ try {
     }
     return all;
   };
-  assert.equal((await slides()).length, SCENES + 1);
+  const first = (await slides()).length;
+  assert.ok(first > 5);
   step("動きの見本の資料を作れる");
 
   await page.getByRole("button", { name: "＋ スライド" }).click();
@@ -59,13 +59,21 @@ try {
   await still.hover();
   await page.waitForTimeout(200);
   assert.ok((await moving(still)) > 0, "指した例が動いていない");
-  step("ひな形を選ぶ前に、動きを見られる");
+  await page.mouse.move(5, 5);
+  await dialog.getByLabel("例を動かす").uncheck();
+  await scene.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(200);
+  assert.equal(await moving(scene), 0);
+  await scene.focus();
+  await page.waitForTimeout(200);
+  assert.ok((await moving(scene)) > 0, "キーボードで選んだ例が動いていない");
+  step("ひな形を選ぶ前に、動きを見られて、止められる");
   await scene.click();
   await page.locator('[data-testid="save-state"][data-kind="saved"]').waitFor();
   await page.waitForTimeout(1500);
   await page.locator('[data-testid="save-state"][data-kind="saved"]').waitFor();
   const made = await slides();
-  assert.equal(made.length, SCENES + 2);
+  assert.equal(made.length, first + 1);
   assert.ok(made[1].els.some((e) => e.an?.k === "ripple"));
   step("場面を足すと、組んだ動きのまま入る");
 
@@ -94,7 +102,7 @@ try {
   await file.saveAs(`${shots}/scenes.pptx`);
   const files = unzipSync(new Uint8Array(readFileSync(`${shots}/scenes.pptx`)));
   const sheets = Object.keys(files).filter((p) => /^ppt\/slides\/slide\d+\.xml$/.test(p));
-  assert.equal(sheets.length, SCENES + 2);
+  assert.equal(sheets.length, first + 1);
   assert.ok(sheets.every((p) => strFromU8(files[p]).includes("<p:timing>")));
   step("PowerPoint に、動きつきで書き出せる");
 

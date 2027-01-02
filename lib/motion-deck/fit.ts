@@ -1,9 +1,9 @@
 import { contrast, distance, distinct, luminance, vivid } from "@/lib/brand/color";
-import { boundsOf, inFrame } from "@/lib/canvas/frame";
+import { boundsOf, inFrame, scaled } from "@/lib/canvas/frame";
 import { refit } from "@/lib/canvas/layouts";
 import { shape } from "@/lib/canvas/parts";
 import { isLightFill } from "@/lib/canvas/metrics";
-import { FONT, MAX_ELEMENTS, withinLimits, type Color, type El, type ElOf, type SlideDoc, type Theme } from "@/lib/canvas/schema";
+import { MAX_ELEMENTS, withinLimits, type Color, type El, type ElOf, type SlideDoc, type Theme } from "@/lib/canvas/schema";
 import { SLIDE_HEIGHT } from "@/lib/deck/types";
 import { hexOf } from "@/lib/export/paint";
 import { SOURCE_FRAME } from "./read";
@@ -84,13 +84,7 @@ function fitInto(els: El[], area: Box): El[] {
   const f = Math.max(Math.min(1, area.w / Math.max(from.w, 1), area.h / Math.max(from.h, 1)), MIN_SCALE);
   const start = (at: number, size: number, min: number, room: number) => Math.max(Math.min(at, min + room - size * f), min);
   const [x, y] = [start(from.x, from.w, area.x, area.w), start(from.y, from.h, area.y, area.h)];
-  return els.map((e) => {
-    const el: El = { ...e, x: x + (e.x - from.x) * f, y: y + (e.y - from.y) * f, w: e.w * f, h: e.h * f };
-    if ("fs" in el) el.fs = Math.max(el.fs * f, FONT.min);
-    if ("r" in el && el.r !== undefined) el.r *= f;
-    if (el.an?.k === "move") el.an = { ...el.an, fx: (el.an.fx ?? 0) * f, fy: (el.an.fy ?? 0) * f };
-    return el;
-  });
+  return els.map((e) => scaled(e, f, x + (e.x - from.x) * f, y + (e.y - from.y) * f));
 }
 
 function place(doc: SlideDoc, theme: Theme): SlideDoc {

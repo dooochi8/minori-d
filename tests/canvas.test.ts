@@ -143,4 +143,11 @@ describe("おまかせの動き", () => {
     expect(moved[1].label).toBe(clipsOf(d)[0].label);
     expect(clipsOf(clearAnimations(d))).toEqual([]);
   });
+
+  test("順番を替えても、同時に出るほかの部品はそろったまま", () => {
+    const d = doc([0.5, 0.5, 0.5, 1].map((at, i) => ({ ...text(`${i}`, box), an: { k: "up", d: at, t: 0.7 } })));
+    const delays = (x: SlideDoc) => x.els.map((e) => e.an?.d);
+    expect(delays(moveClip(d, 3, 2))).toEqual([0.5, 0.5, 1, 0.5]);
+    expect(delays(moveClip(d, 2, 1))).toEqual([0.5, 0.7, 0.5, 1.2]);
+  });
 });

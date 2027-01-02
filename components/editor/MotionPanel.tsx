@@ -2,10 +2,10 @@
 
 import { useState } from "react";
 import { MotionSample } from "@/components/motion/MotionSample";
-import { useReducedMotion } from "@/components/motion/useReducedMotion";
-import { autoAnimate, changeSpeed, clearAnimations, clipsOf, moveClip, type AutoStyle } from "@/lib/canvas/auto";
+import { autoAnimate, changeSpeed, clearAnimations, clipsOf, isStaged, moveClip, type AutoStyle } from "@/lib/canvas/auto";
 import { defaultLength, MOTION_GROUP_KEYS, MOTION_GROUPS, MOTION_KEYS, MOTIONS, motionFits, suitedMotions, type MotionGroup, type MotionKey } from "@/lib/canvas/motion";
 import type { Anim, El, SlideDoc, Theme } from "@/lib/canvas/schema";
+import { SamplesToggle } from "./SamplesToggle";
 import { NumberField } from "./fields";
 import { editEls } from "./useEditor";
 import styles from "./editor.module.css";
@@ -51,7 +51,6 @@ type PickerProps = Pick<Props, "theme" | "samplesMoving" | "onSamplesMoving"> & 
 
 function KindPicker({ els, theme, samplesMoving, onSamplesMoving, current, onPick }: PickerProps) {
   const [wanted, setWanted] = useState<Shelf>("suited");
-  const reduced = useReducedMotion();
   const shelves = SHELVES.filter(([key]) => kindsOn(key, els).length);
   const shelf = shelves.some(([key]) => key === wanted) ? wanted : shelves[0][0];
   return (
@@ -71,14 +70,7 @@ function KindPicker({ els, theme, samplesMoving, onSamplesMoving, current, onPic
           </button>
         ))}
       </div>
-      {reduced ? (
-        <p className={styles.tip}>お使いの端末が「動きを減らす」設定なので、例は止めてあります。</p>
-      ) : (
-        <label className={styles.toggle}>
-          <input type="checkbox" checked={samplesMoving} onChange={(e) => onSamplesMoving(e.target.checked)} />
-          例を動かす
-        </label>
-      )}
+      <SamplesToggle moving={samplesMoving} onMoving={onSamplesMoving} />
     </>
   );
 }
@@ -109,8 +101,9 @@ export function MotionPanel({ doc, theme, samplesMoving, onSamplesMoving, select
         <div className={styles.row}>
           <button type="button" className="btn quiet small" onClick={() => onSlide((d) => changeSpeed(d, 1.25))}>もっとゆっくり</button>
           <button type="button" className="btn quiet small" onClick={() => onSlide((d) => changeSpeed(d, 0.8))}>もっと速く</button>
-          <button type="button" className="btn quiet small" onClick={() => onAll((d) => autoAnimate(d, "flow"))}>全部の枚におまかせ</button>
+          <button type="button" className="btn quiet small" onClick={() => onAll((d) => (isStaged(d) ? d : autoAnimate(d, "flow")))}>全部の枚におまかせ</button>
         </div>
+        {isStaged(doc) && <p className={styles.tip}>この枚は、動きの順番が組んであります。「流れるように」などを押すと、組み直しになります。</p>}
       </section>
 
       <section className={styles.block}>
