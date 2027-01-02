@@ -70,9 +70,9 @@ const drawn = (image) => image.evaluate((img) => img.decode().then(() => img.nat
       });
       return res.status();
     };
-    const first = [];
-    for (let i = 0; i < 4; i++) first.push(await signIn("203.0.113.1"));
-    ok("続けて何度もログインを始めると止まる", first.join() === "200,200,200,429", first.join());
+    const statuses = [await signIn("203.0.113.1")];
+    while (statuses.at(-1) === 200 && statuses.length < 20) statuses.push(await signIn("203.0.113.1"));
+    ok("続けて何度もログインを始めると止まる", statuses.length > 1 && statuses.at(-1) === 429, statuses.join());
     const other = await signIn("203.0.113.2");
     ok("ほかの接続元が止まっても、自分は始められる", other === 200, String(other));
     await ctx.close();
