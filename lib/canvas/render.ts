@@ -229,8 +229,8 @@ export function renderElement(el: El, spot: SpotRange | null = null): string {
   return `<div class="el" data-id="${esc(el.id)}" style="${outer.filter(Boolean).join(";")}"><div class="${`${cls}${motionCls}`.replace(/\s+/g, " ").trim()}"${inner ? ` style="${inner}"` : ""}>${html}</div></div>`;
 }
 
-function renderMoving(els: El[]): string[] {
-  const spots = els.flatMap((e) => (e.an?.k === "spot" ? [e.an] : []));
+function renderElements(els: El[], all = els): string[] {
+  const spots = all.flatMap((e) => (e.an?.k === "spot" ? [e.an] : []));
   const spot = spots.length
     ? { start: Math.min(...spots.map((a) => a.d)), end: Math.max(...spots.map((a) => a.d + a.t)) }
     : null;
@@ -238,7 +238,7 @@ function renderMoving(els: El[]): string[] {
 }
 
 export function renderCard(els: El[], theme: Theme, { w, h }: { w: number; h: number }): string {
-  return `${CANVAS_OPEN} style="${themeVars(theme)};width:${num(w)}px;height:${num(h)}px">${renderMoving(els).join("")}</section>`;
+  return `${CANVAS_OPEN} style="${themeVars(theme)};width:${num(w)}px;height:${num(h)}px">${renderElements(els).join("")}</section>`;
 }
 
 export function renderSlide(doc: SlideDoc, theme: Theme, page?: number, { editing = false } = {}): string {
@@ -252,7 +252,7 @@ export function renderSlide(doc: SlideDoc, theme: Theme, page?: number, { editin
     const l = theme.logo;
     parts.push(renderElement({ id: "deco_logo", t: "image", src: l.src, x: l.x, y: l.y, w: l.w, h: l.h, fit: "contain" }));
   }
-  parts.push(...renderMoving(doc.els.filter((e) => editing || inFrame(e))));
+  parts.push(...renderElements(doc.els.filter((e) => editing || inFrame(e)), doc.els));
   if (master.page && page) parts.push(`<div class="no">${page}</div>`);
   return `${CANVAS_OPEN} style="${themeVars(theme)};background:${cssColor(doc.bg ?? master.bg)}">${parts.join("")}</section>`;
 }

@@ -128,24 +128,38 @@ try {
     await shelf.click();
     await page.waitForTimeout(900);
     await shot(`motion-${await shelf.innerText()}`);
-    for (const name of await samples.getByRole("button").evaluateAll((list) => list.map((x) => x.getAttribute("aria-label")))) names.add(name);
+    for (const name of await samples.getByRole("button").evaluateAll((list) => list.map((x) => x.innerText.split("\n")[0]))) names.add(name);
   }
   assert.equal(names.size, 28);
   await page.getByLabel("例を動かす").uncheck();
   assert.equal(await running(), 0);
   await page.getByLabel("例を動かす").check();
-  step("28 種類の動きを、動く例で見られて、止められる");
+  await page.waitForTimeout(300);
+  assert.ok((await running()) > 0);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.getByText("「動きを減らす」設定なので").waitFor();
+  assert.equal(await running(), 0);
+  await page.emulateMedia({ reducedMotion: null });
+  await page.getByLabel("例を動かす").waitFor();
+  await samples.evaluate((el) => (el.closest("section").parentElement.scrollTop = 0));
+  await page.setViewportSize({ width: 1440, height: 320 });
+  await page.waitForTimeout(400);
+  assert.equal(await running(), 0, "見えていない例が動いている");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.waitForFunction((w) => Math.abs(document.querySelector('[data-testid="stage-overlay"]').getBoundingClientRect().width - w) < 1, box.width);
+  step("28 種類の動きを、動く例で見られて、止められる。見えない例と「動きを減らす」では動かない");
 
   await page.mouse.click(...at(before.x + 20, before.y + 20));
   await page.getByRole("button", { name: "おすすめ" }).click();
-  await samples.getByRole("button", { name: /^ポップイン/ }).click();
+  await samples.getByRole("button", { name: /^ポップイン/ }).focus();
+  await page.keyboard.press("Enter");
   await saved();
   assert.equal((await find()).el.an.k, "pop");
   await page.getByText("いまは「ポップイン」です").waitFor();
   await page.waitForTimeout(900);
   await samples.scrollIntoViewIfNeeded();
   await shot("motion-selected");
-  step("例を選ぶと、選んだ部品にその動きが付く");
+  step("キーボードで例を選ぶと、選んだ部品にその動きが付く");
 
   // 型を替える
   await page.getByRole("tab", { name: "型" }).click();

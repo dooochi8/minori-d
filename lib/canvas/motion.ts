@@ -1,4 +1,5 @@
-import { ARROW_HEAD } from "./metrics";
+import { arrowClip, isBigFigure } from "./metrics";
+import type { El } from "./schema";
 
 /**
  * 動きの一覧と CSS。
@@ -100,11 +101,12 @@ export function motionFits(kind: MotionKey, el: { t: string; s?: string }): bool
   }
 }
 
-const SUITED: Record<string, MotionKey[]> = {
+type SuitKey = El["t"] | "title" | "figure" | "arrow" | "cursor";
+const SUITED: Record<SuitKey, MotionKey[]> = {
   title: ["rise", "chars", "blur", "fade"],
   text: ["up", "mark", "type", "fade"],
-  number: ["count", "slot", "pop", "up"],
-  shape: ["up", "pop", "spot", "left"],
+  figure: ["count", "slot", "pop", "up"],
+  shape: ["up", "pop", "left", "zoom"],
   arrow: ["wipe", "left", "up"],
   image: ["zoom", "ken", "wipe", "blur"],
   icon: ["draw", "pop", "float", "up"],
@@ -114,15 +116,18 @@ const SUITED: Record<string, MotionKey[]> = {
   chart: ["draw", "wipe", "up"],
 };
 
-type Suitable = { t: string; s?: string; role?: string; shape?: string; n?: string };
-function suitKey(el: Suitable): string {
+function suitKey(el: El): SuitKey {
   if (el.role === "title") return "title";
-  if (/^\D{0,3}\d[\d,.]*\D{0,4}$/.test(el.s?.trim() ?? "")) return "number";
-  if (el.shape === "arrow" || el.n === "cursor") return el.shape ?? "cursor";
+  if ((el.t === "text" || el.t === "shape") && isBigFigure(el)) return "figure";
+  if (el.t === "shape" && el.shape === "arrow") return "arrow";
+  if (el.t === "icon" && el.n === "cursor") return "cursor";
   return el.t;
 }
 
-export const suitedMotions = (el: Suitable): MotionKey[] => (SUITED[suitKey(el)] ?? []).filter((k) => motionFits(k, el));
+export function suitedMotions(els: El[]): MotionKey[] {
+  const own = els.flatMap((el) => SUITED[suitKey(el)].filter((k) => motionFits(k, el)));
+  return [...new Set<MotionKey>(els.length > 1 ? [...own, "spot"] : own)];
+}
 
 const enter = (name: string, from: string) => `@keyframes m-${name}{from{${from}}}`;
 
@@ -141,8 +146,8 @@ ${enter("move", "transform:translate(var(--fx,-200px),var(--fy,160px))")}
 @keyframes m-bounce{0%{opacity:0;transform:translateY(64px)}50%{opacity:1;transform:translateY(-16px)}72%{transform:translateY(8px)}88%{transform:translateY(-3px)}}
 @keyframes m-wipe{from{clip-path:inset(-40px 100% -40px -40px)}to{clip-path:inset(-40px)}}
 @keyframes m-rise{from{clip-path:inset(100% -40px -40px -40px)}to{clip-path:inset(-40px)}}
-@keyframes m-wipe-arrow{from{clip-path:polygon(0 0,0 0,0 50%,0 100%,0 100%)}}
-@keyframes m-rise-arrow{from{clip-path:polygon(0 100%,calc(100% - ${ARROW_HEAD}px) 100%,100% 100%,calc(100% - ${ARROW_HEAD}px) 100%,0 100%)}}
+@keyframes m-wipe-arrow{from{clip-path:${arrowClip({ right: "0%" })}}}
+@keyframes m-rise-arrow{from{clip-path:${arrowClip({ top: "100%", tip: "100%" })}}}
 @keyframes m-hold{0%,100%{opacity:0}12%,88%{opacity:1}}
 @keyframes m-ripple{0%{opacity:0;transform:scale(.2)}10%{opacity:.8}100%{opacity:0;transform:scale(1)}}
 @keyframes m-dim{from{opacity:1}to{opacity:.22}}

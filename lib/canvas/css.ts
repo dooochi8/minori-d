@@ -1,4 +1,4 @@
-import { ARROW_HEAD, CELL, LINE_HEIGHT, LIST, MARK_STRENGTH, PAGE_NUMBER, SAID } from "./metrics";
+import { arrowClip, CELL, LINE_HEIGHT, LIST, MARK_STRENGTH, PAGE_NUMBER, SAID } from "./metrics";
 import { MOTION_CSS } from "./motion";
 
 /** 画面で作ったスライドの HTML の書き出し。取り込んだ HTML（section.dd-page）と見分けるのに使う */
@@ -24,7 +24,7 @@ export const CANVAS_CSS = `
 .cv .tx .li::before{content:"";position:absolute;left:.12em;top:.56em;width:.38em;height:.38em;border-radius:50%;background:var(--t-accent)}
 .cv .shape.said{padding:${SAID.y}px ${SAID.x}px}
 .cv .shape.shadow{box-shadow:0 2px 6px rgb(0 0 0/7%),0 12px 28px rgb(0 0 0/9%)}
-.cv .shape.arrow{clip-path:polygon(0 0,calc(100% - ${ARROW_HEAD}px) 0,100% 50%,calc(100% - ${ARROW_HEAD}px) 100%,0 100%)}
+.cv .shape.arrow{clip-path:${arrowClip()}}
 .cv .shape.arrow.said{padding-right:${SAID.beforeArrowHead}px}
 .cv .im{overflow:hidden}
 .cv .im img{display:block;width:100%;height:100%;object-fit:cover}

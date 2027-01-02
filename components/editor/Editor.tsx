@@ -67,6 +67,7 @@ function EditorScreen({ deck }: { deck: CanvasDeck }) {
   const [themesWanted, setThemesWanted] = useState(false);
   const themes = useTemplates(themesWanted);
   const [copying, setCopying] = useState(false);
+  const [samplesMoving, setSamplesMoving] = useState(true);
   const [playing, setPlaying] = useState(0);
   const [dragging, setDragging] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -407,6 +408,8 @@ function EditorScreen({ deck }: { deck: CanvasDeck }) {
             <MotionPanel
               doc={doc}
               theme={theme}
+              samplesMoving={samplesMoving}
+              onSamplesMoving={setSamplesMoving}
               selected={selected}
               onSelect={select}
               onSlide={onSlide}
