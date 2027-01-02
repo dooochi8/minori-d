@@ -11,6 +11,8 @@ export type SaveState =
   /** ほかの画面で直された。上書きはしない */
   | { kind: "conflict" };
 
+type OnChange = (state: SaveState, saved: Snapshot) => void;
+
 class Conflict extends Error {}
 
 const CHUNK_CHARS = 1_200_000;
@@ -50,7 +52,7 @@ export class Saver {
     readonly id: string,
     public saved: Snapshot,
     private rev: number,
-    private readonly onChange: (state: SaveState, saved: Snapshot) => void = () => {},
+    private readonly onChange: OnChange = () => {},
   ) {}
 
   /** まだ保存できていない直しがあるか */
@@ -84,10 +86,10 @@ export class Saver {
     return state.kind === "saved";
   }
 
-  static async create(title: string, theme: Theme): Promise<Saver> {
+  static async create(title: string, theme: Theme, onChange?: OnChange): Promise<Saver> {
     const id = await createDeck(title);
     // できたばかりの資料は、はじめの型と 1 枚を持つ。型は写しと比べて必ず送り、はじめの 1 枚は並びから外して消す
-    return new Saver(id, { title, theme: { ...theme }, slides: [] }, 0);
+    return new Saver(id, { title, theme: { ...theme }, slides: [] }, 0, onChange);
   }
 
   /** この画面の中身を、別の資料として残す。途中で失敗しても、次は同じ資料に続きから送る */

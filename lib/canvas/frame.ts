@@ -56,6 +56,13 @@ export function inFrame(e: El): boolean {
   return Math.max(...xs) > 0 && Math.min(...xs) < SLIDE_WIDTH && Math.max(...ys) > 0 && Math.min(...ys) < SLIDE_HEIGHT;
 }
 
+type Box = Pick<El, "x" | "y" | "w" | "h">;
+export function boundsOf(boxes: Box[]): Box {
+  const x = Math.min(...boxes.map((b) => b.x));
+  const y = Math.min(...boxes.map((b) => b.y));
+  return { x, y, w: Math.max(...boxes.map((b) => b.x + b.w)) - x, h: Math.max(...boxes.map((b) => b.y + b.h)) - y };
+}
+
 /** 目次に出す名前。見出しの部品 → いちばん大きい文字。文字がなければ空 */
 export function slideHeading(doc: SlideDoc): string {
   const plain = (s: string) => s.replace(/\*\*/g, "").replace(/\s+/g, " ").trim().slice(0, 120);

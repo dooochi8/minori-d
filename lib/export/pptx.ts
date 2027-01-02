@@ -1,11 +1,11 @@
-import { slideHeading, slideName } from "@/lib/canvas/frame";
+import { boundsOf, slideHeading, slideName } from "@/lib/canvas/frame";
 import { MASTER_KEYS, type El, type SlideDoc, type Theme } from "@/lib/canvas/schema";
 import { LAYOUTS, logo, MASTER_ID, pageNumber, putLayout, putMaster, putTheme } from "./master";
 import { NOTES_SIZE, putNotes, putNotesMaster } from "./notes";
 import { drawElement, group, paper, straightened, visibleParts, type Drawn, type Picture, type Placeholder } from "./shapes";
 import { timing, type Cue } from "./timing";
 import { counter, INHERIT_COLORS, OFFICE, PML, shapeTree, Workbench } from "./workbench";
-import { NS, Rels, SLIDE_CX, SLIDE_CY, tag, xmlText, type Box } from "./xml";
+import { NS, Rels, SLIDE_CX, SLIDE_CY, tag, xmlText } from "./xml";
 
 export type ExportDeck = { title: string; theme: Theme; slides: SlideDoc[] };
 export type ExportOptions = { motion: boolean; notes: boolean; now: Date };
@@ -30,12 +30,6 @@ function pieces(els: El[], title: El | undefined, subtitle: El | undefined): Pie
   return out.flatMap((p): Piece[] => (canGroup(p) ? [{ ...p, whole: true }] : p.els.map((el) => ({ els: [el], whole: false }))));
 }
 
-const bounds = (els: El[]): Box => {
-  const x = Math.min(...els.map((e) => e.x));
-  const y = Math.min(...els.map((e) => e.y));
-  return { x, y, w: Math.max(...els.map((e) => e.x + e.w)) - x, h: Math.max(...els.map((e) => e.y + e.h)) - y };
-};
-
 function putSlide(bench: Workbench, doc: SlideDoc, index: number, motion: boolean) {
   const { theme } = bench;
   const master = theme.masters[doc.master];
@@ -54,7 +48,7 @@ function putSlide(bench: Workbench, doc: SlideDoc, index: number, motion: boolea
     if (!whole) return draw(els[0]);
     const id = nextId();
     const children = els.flatMap((el) => draw(el)?.xml ?? []);
-    return children.length ? { id, xml: group(id, "まとまり", bounds(els), undefined, children), build: null, filled: false } : null;
+    return children.length ? { id, xml: group(id, "まとまり", boundsOf(els), undefined, children), build: null, filled: false } : null;
   };
 
   const cues: Cue[] = [];

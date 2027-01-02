@@ -1,19 +1,22 @@
 import { Gunzip } from "fflate";
 import { z } from "zod";
+import { mix, toHex } from "@/lib/brand/color";
+import { clamp } from "@/lib/brand/draft";
 import { ICON_NAMES } from "@/lib/canvas/icons";
 import { defaultLength, MOTION_KEYS, motionFits } from "@/lib/canvas/motion";
 import {
-  elementSchema, MAX_CANVAS_SLIDES, MAX_DELAY, MAX_ELEMENTS, MAX_SLIDE_BYTES, newId, slideSchema,
-  type Anim, type El, type MasterKey, type SlideDoc,
+  chartData, COORD, elementSchema, FONT, MAX_CANVAS_SLIDES, MAX_DELAY, MAX_ELEMENTS, MAX_OFFSET, MAX_RADIUS, MAX_SIZE, MAX_SLIDE_BYTES, MOTION_TIME,
+  newId, slideSchema, TABLE, type Anim, type El, type MasterKey, type SlideDoc,
 } from "@/lib/canvas/schema";
 
 export class MotionDeckError extends Error {
   override name = "MotionDeckError";
 }
 
-export type Dropped = { videos: number; pictures: number; others: number };
-export type MotionDeck = { title: string; slides: SlideDoc[]; dropped: Dropped };
-export type EmbedPicture = (dataUrl: string) => Promise<string | null>;
+export type Change = { page: number; what: string };
+export type MotionDeck = { title: string; slides: SlideDoc[]; changes: Change[] };
+export type PictureSize = "normal" | "small";
+export type EmbedPicture = (dataUrl: string, size: PictureSize) => Promise<string | null>;
 
 export const MAX_DECK_BYTES = 40 * 1024 * 1024;
 export const SOURCE_FRAME = { x: 96, y: 64, w: 1120, h: 604 };
@@ -22,23 +25,22 @@ const TEXT_FS = 24;
 const MASTERS = new Map<string | undefined, MasterKey>([["cover", "cover"], ["wave", "section"]]);
 
 const maybe = <T extends z.ZodType>(schema: T) => schema.optional().catch(undefined);
-const flag = z.unknown().optional();
-const name = z.union([z.string(), z.number()]).transform(String);
-const rawAnim = z.object({ k: z.enum(MOTION_KEYS), d: maybe(z.number()), t: maybe(z.number()), fx: maybe(z.number()), fy: maybe(z.number()) });
+const loose = z.unknown().optional();
+const textOrNumber = z.union([z.string(), z.number()]).transform(String);
+const rawAnim = z.object({ k: z.string(), d: maybe(z.number()), t: maybe(z.number()), fx: maybe(z.number()), fy: maybe(z.number()) });
 const rawElement = z.object({
   t: z.string(),
   x: z.number(), y: z.number(), w: z.number(), h: z.number(),
-  s: maybe(z.string()), fs: maybe(z.number()), c: maybe(z.string()), bg: maybe(z.string()),
+  s: maybe(textOrNumber), fs: maybe(z.number()), c: maybe(z.string()), bg: maybe(z.string()),
   al: maybe(z.enum(["left", "center", "right"])),
-  b: flag, ln: flag, sh: flag, fit: flag,
+  b: loose, ln: loose, sh: loose, fit: loose, rows: loose,
   r: maybe(z.number()), op: maybe(z.number()), p: maybe(z.number()),
-  g: maybe(name), n: maybe(z.string()), src: maybe(z.string()),
-  rows: maybe(z.array(z.array(name))),
+  g: maybe(textOrNumber), n: maybe(z.string()), src: maybe(z.string()),
   an: maybe(rawAnim),
 });
 type RawElement = z.infer<typeof rawElement>;
 const rawSlide = z.object({ els: z.array(z.unknown()), note: z.string().catch(""), bg: maybe(z.string()) });
-const rawDeck = z.object({ name: maybe(z.string()), body: z.unknown().optional(), bz: maybe(z.string()) });
+const rawDeck = z.object({ name: maybe(z.string()), body: loose, bz: maybe(z.string()) });
 
 const UNKNOWN_SHAPE = "このファイルは、動きつきスライドの JSON ではないようです。";
 
@@ -82,94 +84,140 @@ function slidesIn(json: unknown): { title: string; slides: unknown } {
   return { title: title.trim(), slides: packed === null ? body : parseJson(packed) };
 }
 
-export function hexOf(value: string | undefined): string | undefined {
-  const digits = /#([0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3})(?![0-9a-f])/i.exec(value ?? "")?.[1];
-  if (!digits) return undefined;
-  return `#${digits.length === 3 ? digits.replace(/./g, "$&$&") : digits.slice(0, 6)}`.toUpperCase();
+const PAPER = "#FFFFFF";
+const FAINT = 0.05;
+export function parseColor(value = ""): string | undefined {
+  const digits = /#([0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3})(?![0-9a-f])/i.exec(value)?.[1];
+  const numbers = /rgba?\(([^)]+)\)/i.exec(value)?.[1].split(/[\s,/]+/).filter(Boolean).map(Number) ?? [];
+  const long = digits?.length === 3 ? digits.replace(/./g, "$&$&") : digits;
+  const [r, g, b, a = 1] = long ? (long.match(/../g) ?? []).map((pair, i) => parseInt(pair, 16) / (i === 3 ? 255 : 1)) : numbers;
+  if (![r, g, b, a].every(Number.isFinite) || a < FAINT) return undefined;
+  return mix(PAPER, toHex([r, g, b]), Math.min(a, 1));
 }
 
-const NUMBER = /-?\d[\d,]*(?:\.\d+)?/;
-function chartRows(rows: string[][] = []) {
-  const points = rows.map(([label = "", value = ""]) => {
-    const found = NUMBER.exec(value)?.[0];
-    return { l: label, v: found === undefined ? NaN : Number(found.replace(/,/g, "")), unit: found === undefined ? "" : value.slice(value.indexOf(found) + found.length).trim() };
-  });
-  const units = new Set(points.map((p) => p.unit));
-  return { rows: points.map(({ l, v }) => ({ l, v })), unit: units.size === 1 ? [...units][0] : "" };
+const WHOLE_VALUE = /^\s*(\d[\d,]*(?:\.\d+)?)\s*(.*?)\s*$/;
+function chartOf(rows: string[][]): z.infer<typeof chartData> | null {
+  const points = rows.map(([l = "", value = ""]) => {
+    const [, digits, unit] = WHOLE_VALUE.exec(value) ?? [];
+    return digits === undefined ? null : { l, v: Number(digits.replace(/,/g, "")), unit };
+  }).filter((p) => p !== null);
+  if (points.length < rows.length || points.some((p) => p.unit !== points[0].unit)) return null;
+  return chartData.safeParse({ rows: points, unit: points[0]?.unit }).data ?? null;
 }
 
-const clamp = (n: number, min: number, max: number) => Math.min(Math.max(n, min), max);
-
-function animOf(raw: RawElement, el: { t: string; s?: string }): Anim | undefined {
-  if (!raw.an) return undefined;
-  const { k, d = 0, t, fx, fy } = raw.an;
-  const fitting = motionFits(k, el) ? k : "fade";
-  return {
-    k: fitting,
-    d: clamp(d, 0, MAX_DELAY),
-    t: clamp(t ?? defaultLength(fitting, el), 0.1, 15),
-    ...(k === "move" ? { fx: clamp(fx ?? -200, -1500, 1500), fy: clamp(fy ?? 160, -1500, 1500) } : {}),
-  };
+function rowsOf(input: unknown): string[][] | null {
+  if (!Array.isArray(input) || !input.length || input.length > TABLE.rows) return null;
+  const rows = input.map((row: unknown) =>
+    Array.isArray(row) && row.length > 0 && row.length <= TABLE.columns ? row.map((cell: unknown) => textOrNumber.catch("").parse(cell)) : null);
+  return rows.every((row) => row !== null) ? rows : null;
 }
 
-async function partOf(raw: RawElement, embed: EmbedPicture): Promise<Record<string, unknown> | null> {
-  const { s = "", fs = TEXT_FS } = raw;
-  const c = hexOf(raw.c) ?? "ink";
-  const fill = hexOf(raw.bg) ?? null;
-  const words = { s, fs, c, b: raw.b ? true : undefined, al: raw.al ?? "left" };
+type Common = "id" | "x" | "y" | "w" | "h" | "rot" | "op" | "an" | "g" | "role";
+type PartOf<T> = T extends El ? Omit<T, Common> : never;
+type Part = PartOf<El>;
+
+const fontSize = (fs = TEXT_FS, max: number) => clamp(fs, FONT.min, max);
+
+async function partOf(raw: RawElement, embed: (src: string) => Promise<string | null>): Promise<Part | null> {
+  const c = parseColor(raw.c) ?? "ink";
+  const fill = parseColor(raw.bg) ?? null;
+  const r = raw.r === undefined ? undefined : clamp(raw.r, 0, MAX_RADIUS);
+  const words = { s: raw.s ?? "", fs: fontSize(raw.fs, FONT.words), c, b: raw.b ? (true as const) : undefined, al: raw.al ?? "left" };
+  const data = { fs: fontSize(raw.fs, FONT.data), c };
+  const rows = rowsOf(raw.rows);
   switch (raw.t) {
     case "text":
-      if (!fill) return { t: "text", ...words };
-      return { t: "shape", shape: "rect", ...words, fill, r: raw.r };
+      return fill ? { t: "shape", shape: "rect", ...words, fill, r } : { t: "text", ...words };
     case "box":
-      return { t: "shape", shape: "rect", ...words, fill, r: raw.r, stroke: raw.ln ? "line" : undefined, sh: raw.sh ? true : undefined };
+      return { t: "shape", shape: "rect", ...words, fill, r, stroke: raw.ln ? "line" : undefined, sh: raw.sh ? true : undefined };
     case "table":
-      return { t: "table", rows: raw.rows, fs, c };
+      return rows && { t: "table", rows, ...data };
     case "ring":
-      return { t: "ring", p: clamp(raw.p ?? 0, 0, 100), fs, c };
-    case "line":
-      return { t: "chart", kind: "line", ...chartRows(raw.rows), fs, c };
-    case "icon":
-      return { t: "icon", n: ICON_NAMES.find((n) => n === raw.n), c };
+      return { t: "ring", p: clamp(raw.p ?? 0, 0, 100), fs: fontSize(raw.fs, FONT.ring), c };
+    case "line": {
+      const chart = rows && chartOf(rows);
+      return chart ? { t: "chart", kind: "line", ...chart, ...data } : rows && { t: "table", rows: [["項目", "値"], ...rows], ...data };
+    }
+    case "icon": {
+      const n = ICON_NAMES.find((known) => known === raw.n);
+      return n ? { t: "icon", n, c } : null;
+    }
     case "img": {
       const src = raw.src?.startsWith("data:image/") ? await embed(raw.src) : null;
-      return src ? { t: "image", src, fit: raw.fit ? "contain" : "cover", r: raw.r } : null;
+      return src ? { t: "image", src, fit: raw.fit ? "contain" : "cover", r } : null;
     }
     default:
       return null;
   }
 }
 
-const DROPPED_AS: Record<string, keyof Dropped> = { video: "videos", img: "pictures" };
-
-async function slideOf(input: unknown, page: number, embed: EmbedPicture, dropped: Dropped): Promise<SlideDoc> {
-  const raw = rawSlide.safeParse(input);
-  if (!raw.success) throw new MotionDeckError(`${page} 枚目の形が違うので、取り込めません。`);
-  if (raw.data.els.length > MAX_ELEMENTS) throw new MotionDeckError(`${page} 枚目の部品が ${MAX_ELEMENTS} 個を超えています。`);
-  const groups = new Map<string, string>();
-  const els: El[] = [];
-  for (const [i, item] of raw.data.els.entries()) {
-    const read = rawElement.safeParse(item);
-    const part = read.success ? await partOf(read.data, embed) : null;
-    const el = read.success && part ? elementSchema.safeParse({ ...part, ...placeOf(read.data, i, groups), an: animOf(read.data, { t: String(part.t), s: read.data.s }) }) : null;
-    if (el?.success) els.push(el.data);
-    else dropped[(read.success && DROPPED_AS[read.data.t]) || "others"] += 1;
-  }
-  const master = MASTERS.get(raw.data.bg) ?? "content";
-  const slide = slideSchema.safeParse({ id: newId("s"), master, bg: hexOf(raw.data.bg), notes: raw.data.note, els });
-  if (!slide.success || new TextEncoder().encode(JSON.stringify(slide.data)).length > MAX_SLIDE_BYTES) {
-    throw new MotionDeckError(`${page} 枚目の画像か台本が大きすぎて、取り込めません。`);
-  }
-  return slide.data;
+function animOf({ an: raw }: RawElement, part: Part): Anim | undefined {
+  const known = MOTION_KEYS.find((k) => k === raw?.k);
+  if (!raw || !known) return undefined;
+  const k = motionFits(known, part) ? known : "fade";
+  const offset = (n: number) => clamp(n, -MAX_OFFSET, MAX_OFFSET);
+  return {
+    k,
+    d: clamp(raw.d ?? 0, 0, MAX_DELAY),
+    t: clamp(raw.t ?? defaultLength(k, part), MOTION_TIME.min, MOTION_TIME.max),
+    ...(k === "move" ? { fx: offset(raw.fx ?? -200), fy: offset(raw.fy ?? 160) } : {}),
+  };
 }
 
-function placeOf({ x, y, w, h, op, g }: RawElement, index: number, groups: Map<string, string>) {
-  if (g !== undefined && !groups.has(g)) groups.set(g, `g${groups.size + 1}`);
-  return {
-    id: `e${index + 1}`, x: x + SOURCE_FRAME.x, y: y + SOURCE_FRAME.y, w, h,
-    op: op === undefined ? undefined : clamp(op, 0, 1),
-    g: g === undefined ? undefined : groups.get(g),
-  };
+const NAMES = new Map([
+  ["text", "文字"], ["box", "箱"], ["table", "表"], ["ring", "割合の輪"], ["line", "折れ線"], ["icon", "アイコン"], ["img", "画像"], ["video", "動画"],
+]);
+
+async function elementsOf(items: unknown[], embed: (src: string) => Promise<string | null>): Promise<{ els: El[]; changes: string[] }> {
+  const groups = new Map<string, string>();
+  const groupOf = (g: string) => groups.get(g) ?? groups.set(g, `g${groups.size + 1}`).get(g);
+  const els: El[] = [];
+  const changes: string[] = [];
+  for (const [i, item] of items.entries()) {
+    const read = rawElement.safeParse(item);
+    if (!read.success) {
+      changes.push("読めない部品");
+      continue;
+    }
+    const raw = read.data;
+    const name = NAMES.get(raw.t) ?? "知らない部品";
+    const part = await partOf(raw, embed);
+    const el = part && elementSchema.safeParse({
+      ...part,
+      id: `e${i + 1}`,
+      x: clamp(raw.x + SOURCE_FRAME.x, COORD.min, COORD.max),
+      y: clamp(raw.y + SOURCE_FRAME.y, COORD.min, COORD.max),
+      w: clamp(raw.w, 0, MAX_SIZE),
+      h: clamp(raw.h, 0, MAX_SIZE),
+      op: raw.op === undefined ? undefined : clamp(raw.op, 0, 1),
+      g: raw.g === undefined ? undefined : groupOf(raw.g),
+      an: animOf(raw, part),
+    });
+    if (!el?.success) {
+      changes.push(name);
+      continue;
+    }
+    els.push(el.data);
+    if (raw.t === "line" && el.data.t === "table") changes.push("折れ線（表にします）");
+    if (raw.an && !el.data.an) changes.push(`${name}の動き（動きなしにします）`);
+  }
+  return { els, changes };
+}
+
+const bytesOf = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).length;
+
+async function slideOf(input: unknown, page: number, embed: EmbedPicture): Promise<{ slide: SlideDoc; changes: string[] }> {
+  const raw = rawSlide.safeParse(input);
+  if (!raw.success) throw new MotionDeckError(`${page} 枚目の形が違うので、取り込めません。`);
+  const { els: items, note, bg } = raw.data;
+  if (items.length > MAX_ELEMENTS) throw new MotionDeckError(`${page} 枚目の部品が ${MAX_ELEMENTS} 個を超えています。`);
+  const head = { id: newId("s"), master: MASTERS.get(bg) ?? "content", bg: parseColor(bg), notes: note };
+  for (const size of ["normal", "small"] as const) {
+    const { els, changes } = await elementsOf(items, (src) => embed(src, size));
+    const slide = slideSchema.safeParse({ ...head, els });
+    if (slide.success && bytesOf(slide.data) <= MAX_SLIDE_BYTES) return { slide: slide.data, changes };
+  }
+  throw new MotionDeckError(`${page} 枚目の画像か台本が大きすぎて、取り込めません。`);
 }
 
 export async function readMotionDeck(text: string, embed: EmbedPicture): Promise<MotionDeck> {
@@ -177,8 +225,12 @@ export async function readMotionDeck(text: string, embed: EmbedPicture): Promise
   if (!Array.isArray(input)) throw new MotionDeckError(UNKNOWN_SHAPE);
   if (!input.length) throw new MotionDeckError("スライドが 1 枚も入っていません。");
   if (input.length > MAX_CANVAS_SLIDES) throw new MotionDeckError(`スライドは ${MAX_CANVAS_SLIDES} 枚までです（このファイルは ${input.length} 枚）。`);
-  const dropped: Dropped = { videos: 0, pictures: 0, others: 0 };
   const slides: SlideDoc[] = [];
-  for (const [i, slide] of input.entries()) slides.push(await slideOf(slide, i + 1, embed, dropped));
-  return { title, slides, dropped };
+  const changes: Change[] = [];
+  for (const [i, item] of input.entries()) {
+    const read = await slideOf(item, i + 1, embed);
+    slides.push(read.slide);
+    changes.push(...read.changes.map((what) => ({ page: i + 1, what })));
+  }
+  return { title, slides, changes };
 }

@@ -1,21 +1,21 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Saver, type Snapshot } from "@/components/editor/saver";
+import { ApiError } from "@/components/editor/deck-api";
+import { Saver, type SaveState, type Snapshot } from "@/components/editor/saver";
 import { useTemplates } from "@/components/templates/useTemplates";
 import type { Theme } from "@/lib/canvas/schema";
-import type { Dropped, MotionDeck } from "@/lib/motion-deck/read";
+import { MAX_TITLE_LENGTH } from "@/lib/deck/limits";
+import type { Change, MotionDeck } from "@/lib/motion-deck/read";
 import { ThemePicker } from "./ThemePicker";
 import styles from "./library.module.css";
-
-const TITLE_MAX = 200;
 
 async function readFile(file: File): Promise<MotionDeck> {
   const [{ MAX_DECK_BYTES, MotionDeckError, readMotionDeck }, { embedPicture }] = await Promise.all([
     import("@/lib/motion-deck/read"),
     import("@/lib/motion-deck/picture"),
   ]);
-  if (file.size > MAX_DECK_BYTES) throw new MotionDeckError("ファイルが大きすぎます（40 MiB まで）。");
+  if (file.size > MAX_DECK_BYTES) throw new MotionDeckError(`ファイルが大きすぎます（${MAX_DECK_BYTES / 1024 / 1024} MiB まで）。`);
   return readMotionDeck(await file.text(), embedPicture);
 }
 
@@ -24,61 +24,82 @@ async function fitted(deck: MotionDeck, title: string, theme: Theme, matchColors
   return { title, theme, slides: fitToTheme(deck.slides, theme, { matchColors }) };
 }
 
-function leftOut({ videos, pictures, others }: Dropped): string {
-  const parts = [videos && `動画 ${videos} 個`, pictures && `読めない画像 ${pictures} 個`, others && `そのほかの部品 ${others} 個`].filter(Boolean);
-  return parts.length ? `入れられないもの：${parts.join("、")}` : "";
+function byPage(changes: Change[]): string[] {
+  return [...new Set(changes.map((c) => c.page))].map((page) => {
+    const here = changes.filter((c) => c.page === page).map((c) => c.what);
+    const counted = [...new Set(here)].map((what) => [what, here.filter((w) => w === what).length] as const);
+    return `${page} 枚目：${counted.map(([what, n]) => (n > 1 ? `${what} ${n} 個` : what)).join("、")}`;
+  });
 }
+
+function whyStopped(state: SaveState | null): string {
+  if (state?.kind === "conflict") return "ほかの画面で直されたので、止めました。もう一度押すと、新しい資料として作ります。";
+  return `${state?.kind === "failed" && state.message ? state.message : "保存できませんでした。"}もう一度押すと、続きから保存します。`;
+}
+
+type Work = { from: string; snapshot: Snapshot; saver?: Saver };
 
 export function MotionImport() {
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
   const { templates, error: templatesError } = useTemplates(open);
   const [picked, setPicked] = useState<string>();
-  const chosen = templates?.find((t) => t.id === picked) ?? templates?.[0];
+  const chosen = templates?.find((t) => t.id === picked) ?? templates?.find((t) => !t.failed);
   const [matchColors, setMatchColors] = useState(true);
   const [title, setTitle] = useState("");
-  const [deck, setDeck] = useState<MotionDeck | null>(null);
-  const [busy, setBusy] = useState<"reading" | "saving" | null>(null);
+  const [file, setFile] = useState<{ name: string; deck?: MotionDeck } | null>(null);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const started = useRef<Saver | null>(null);
+  const latestFile = useRef<File>(undefined);
+  const work = useRef<Work>(undefined);
+  const lastSave = useRef<SaveState>(null);
+  const deck = file?.deck;
 
-  const onFile = async (file: File | undefined) => {
-    if (!file) return;
-    started.current = null;
-    setDeck(null);
+  const onFile = async (next: File | undefined) => {
+    if (!next) return;
+    latestFile.current = next;
+    work.current = undefined;
+    setFile({ name: next.name });
     setError(null);
-    setBusy("reading");
     try {
-      const read = await readFile(file);
-      setDeck(read);
-      setTitle((read.title || file.name.replace(/\.json$/i, "")).slice(0, TITLE_MAX));
+      const read = await readFile(next);
+      if (latestFile.current !== next) return;
+      setFile({ name: next.name, deck: read });
+      setTitle((read.title || next.name.replace(/\.json$/i, "")).slice(0, MAX_TITLE_LENGTH));
     } catch (e) {
+      if (latestFile.current !== next) return;
+      setFile(null);
       setError(e instanceof Error && e.name === "MotionDeckError" ? e.message : "ファイルを読めませんでした。もう一度お試しください。");
-    } finally {
-      setBusy(null);
     }
   };
 
   const create = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!deck || !chosen?.theme) return;
-    setBusy("saving");
+    setSaving(true);
     setError(null);
+    const from = JSON.stringify([title, chosen.id, matchColors]);
     try {
-      const snapshot = await fitted(deck, title.trim() || "無題の資料", chosen.theme, matchColors);
-      const saver = (started.current ??= await Saver.create(snapshot.title, snapshot.theme));
+      if (work.current?.from !== from) {
+        const snapshot = await fitted(deck, title.trim() || "無題の資料", chosen.theme, matchColors);
+        work.current = { from, snapshot, saver: work.current?.saver };
+      }
+      const { snapshot, saver = await Saver.create(snapshot.title, snapshot.theme, (state) => { lastSave.current = state; }) } = work.current;
+      work.current.saver = saver;
       if (await saver.flush(() => snapshot)) {
         window.location.assign(`/deck/${saver.id}/edit`);
         return;
       }
-      if (saver.stopped) started.current = null;
-      setError("途中までしか保存できませんでした。もう一度押すと、続きから保存します。");
-    } catch {
-      setError("作れませんでした。もう一度お試しください。");
+      if (saver.stopped) work.current = undefined;
+      setError(`${whyStopped(lastSave.current)}途中までの資料は、一覧に残っています。`);
+    } catch (err) {
+      setError(err instanceof ApiError && err.message ? err.message : "作れませんでした。もう一度お試しください。");
     }
-    setBusy(null);
+    setSaving(false);
   };
 
+  const notes = byPage(deck?.changes ?? []);
+  const motions = deck?.slides.flatMap((s) => s.els).filter((el) => el.an).length;
   return (
     <>
       <button
@@ -91,10 +112,10 @@ export function MotionImport() {
       >
         JSON を取り込む
       </button>
-      <dialog ref={dialog} className="sheet" aria-label="JSON を取り込む" onClose={() => setOpen(false)}>
+      <dialog ref={dialog} className="sheet" aria-label="JSON を取り込む" onClose={() => setOpen(false)} onCancel={(e) => saving && e.preventDefault()}>
         <div className={styles.sheetHead}>
           <h2>JSON を取り込む</h2>
-          <button type="button" className="btn quiet small" onClick={() => dialog.current?.close()}>閉じる</button>
+          <button type="button" className="btn quiet small" disabled={saving} onClick={() => dialog.current?.close()}>閉じる</button>
         </div>
         <form className={styles.form} onSubmit={create}>
           <p className={styles.help}>
@@ -104,35 +125,45 @@ export function MotionImport() {
             type="file"
             accept=".json,application/json"
             aria-label="JSON のファイル"
-            disabled={busy !== null}
+            disabled={saving}
             onChange={(e) => {
               void onFile(e.target.files?.[0]);
               e.target.value = "";
             }}
             data-testid="motion-file"
           />
-          {busy === "reading" && <p className={styles.help} role="status">読んでいます…</p>}
+          <div role="status" data-testid="motion-summary">
+            {file && !deck && <p className={styles.help}>{`「${file.name}」を読んでいます…`}</p>}
+            {file && deck && (
+              <div className={`notice ${notes.length ? "warn" : "ok"}`}>
+                {`「${file.name}」から、スライド ${deck.slides.length} 枚、動き ${motions} 個を読みました。`}
+                {notes.length > 0 && (
+                  <>
+                    次のものは、そのままでは入りません。
+                    <ul className={styles.changes}>{notes.map((note) => <li key={note}>{note}</li>)}</ul>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
           {deck && (
-            <fieldset className={`${styles.form} ${styles.plain}`} disabled={busy !== null}>
+            <fieldset className={`${styles.form} ${styles.plain}`} disabled={saving}>
               <legend className="sr-only">取り込み方</legend>
-              <p className={`notice ${leftOut(deck.dropped) ? "warn" : "ok"}`} role="status" data-testid="motion-summary">
-                {`スライド ${deck.slides.length} 枚、動き ${deck.slides.flatMap((s) => s.els).filter((el) => el.an).length} 個を読みました。${leftOut(deck.dropped)}`}
-              </p>
               <label>
                 <span className={styles.label}>資料の名前</span>
-                <input className="field" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={TITLE_MAX} />
+                <input className="field" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={MAX_TITLE_LENGTH} />
               </label>
               <ThemePicker name="motion-template" templates={templates} error={templatesError} picked={chosen?.id} onPick={setPicked} />
               <label className={styles.check}>
                 <input type="checkbox" checked={matchColors} onChange={(e) => setMatchColors(e.target.checked)} />
-                色も型に合わせる（外すと、元の色のまま入れます）
+                色も型に合わせる（外すと元の色のまま入れ、読みにくい所だけ直します）
               </label>
             </fieldset>
           )}
           {error && <p className="notice error" role="alert">{error}</p>}
           <div className={styles.right}>
-            <button type="submit" className="btn" disabled={busy !== null || !deck || !chosen?.theme}>
-              {busy === "saving" ? "作っています…" : "作って編集する"}
+            <button type="submit" className="btn" disabled={saving || !deck || !chosen?.theme}>
+              {saving ? "作っています…" : "作って編集する"}
             </button>
           </div>
         </form>

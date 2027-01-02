@@ -18,7 +18,7 @@ export function ThemePicker({ name, templates, error, picked, onPick }: {
           <label key={t.id} className={styles.themeOption}>
             <input type="radio" name={name} value={t.id} checked={picked === t.id} onChange={() => onPick(t.id)} />
             <span className={styles.preview} style={{ display: "block" }}>{t.theme && <ThemeThumb theme={t.theme} />}</span>
-            <span className={styles.themeName}>{t.name}</span>
+            <span className={styles.themeName}>{t.name}{t.failed ? "（読み込めませんでした）" : !t.theme && "（読み込み中）"}</span>
           </label>
         ))}
       </fieldset>
