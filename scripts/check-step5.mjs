@@ -158,6 +158,8 @@ const NOTES = ["こんにちは。今日は minori space", "画像が出てい�
     }),
   );
   ok("無効・期限切れ・存在しないリンクは同じ 404", new Set(bodies).size === 1 && bodies[0].startsWith("404"));
+  const missing = await anon.request.get(url1);
+  ok("404 にも no-store・no-referrer・noindex が付く", missing.headers()["cache-control"]?.includes("no-store") && missing.headers()["referrer-policy"] === "no-referrer" && missing.headers()["x-robots-tag"]?.includes("noindex"));
   await ap.goto(url1);
   await ap.getByRole("heading", { name: "見つかりません" }).waitFor();
   ok("無効なリンクを開くと、見つからないと伝える", (await ap.locator("main").innerText()).includes("期限が切れた"));

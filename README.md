@@ -76,7 +76,7 @@ pnpm install --frozen-lockfile
 cp .env.example .env.local   # 中身を埋める（docs/setup-step3.md）
 pnpm db:migrate              # local.db に表を作る
 pnpm dev                     # http://localhost:3000
-pnpm build
+pnpm build:cloudflare        # 公開先（Cloudflare Workers）用に組み立てる
 ```
 
 変更のあとは `pnpm verify`（lint・型・試験・build）と `pnpm drive`（ブラウザでの通し確認）を回します。Step ごとの記録は `docs/step*-check.md` にあります。読み取りの見本（架空の会社）は `tests/fixtures/` にあります。

@@ -31,6 +31,8 @@ pnpm install --frozen-lockfile
 | `pnpm typecheck` | 型 |
 | `pnpm test` | `test:app`（アプリ、vitest）と `test:harness`（検査そのもの、node --test） |
 | `pnpm drive` | ブラウザでの通し確認 |
+| `pnpm build:cloudflare` | 公開先用の組み立て。公開はしない |
+| `pnpm deploy:cloudflare` | 公開。本人の承認が要る（[setup-step3.md](setup-step3.md)） |
 
 `pnpm install` は push 前のフック（`.githooks/pre-push`）を有効にします。main 宛ての push を拒否し、lint・harness・台帳・スキル・型を回します。試験と build は CI に任せます。
 
@@ -78,4 +80,10 @@ OpenNext の対応がまだ足りないので、次のものは使いません�
 
 - `cacheComponents`（`"use cache"`・Partial Prerender）：ページがすべて 500 になった。
 - `proxy.ts`：試験的な対応で、保守の対象外。ログインの確認は各ページの `requireUser` で行う（`tests/page-guard.test.ts` が見張る）。
-- 実行時のファイルの読み取り：Worker にはリポジトリのファイルがない。文字のファイルは `import text from "./file.html?raw"` で組み込む。
+- 実行時のファイルの読み取り（lint が止める）：Worker にはリポジトリのファイルがない。文字のファイルは `import text from "./file.html?raw"` で組み込む。
+
+Workers では、ほかにも気を付けることがあります。
+
+- libSQL のクライアントの `concurrency` は無限にしている（`lib/db/index.ts`）。上限があると、待ち行列が別のリクエストの処理を待ち、戻らなくなることがある。
+- 無料プランでは、1 回のリクエストから外へ送れるのは 50 回まで。トランザクションの中の SQL は 1 文で 1 回に数える。件数に合わせて文を増やさない。
+- 共有リンクの URL にはトークンが入るので、ログの保存を切っている（`wrangler.jsonc`）。

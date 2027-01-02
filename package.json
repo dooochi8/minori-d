@@ -14,7 +14,7 @@
     "prebuild": "node scripts/copy-pdfjs.mjs",
     "build": "next build",
     "build:cloudflare": "opennextjs-cloudflare build && wrangler deploy --dry-run",
-    "deploy:cloudflare": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
+    "deploy:cloudflare": "node scripts/check-deploy.mjs && opennextjs-cloudflare build && opennextjs-cloudflare deploy",
     "start": "next start",
     "lint": "oxlint --deny-warnings .",
     "typecheck": "next typegen && tsc --noEmit",

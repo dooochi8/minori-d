@@ -10,6 +10,23 @@ import { BUILTIN_THEMES } from "./themes";
 
 /** 1 回に返すスライドの大きさ。1 枚の上限（2.5 MB）より大きく、Worker のメモリ（128 MB）に余裕を残す */
 const PAGE_BYTES = 3 * 1024 * 1024;
+const STATEMENT_CHARS = 1024 * 1024;
+
+function groupBySize<T>(items: T[], sizeOf: (item: T) => number, limit: number): T[][] {
+  const groups: T[][] = [];
+  let size = 0;
+  for (const item of items) {
+    const current = groups.at(-1);
+    size += sizeOf(item);
+    if (current && size <= limit) {
+      current.push(item);
+    } else {
+      groups.push([item]);
+      size = sizeOf(item);
+    }
+  }
+  return groups;
+}
 
 /**
  * 画面で作る資料と、型の読み書き。どの関数も持ち主 ID（ログインしたユーザーの id）を受け取り、
@@ -137,13 +154,22 @@ export async function saveCanvasDeck(ownerId: string, id: string, patch: SavePat
         throw new Abort(exists ? "conflict" : "not-found");
       }
 
-      for (const s of patch.slides) {
-        const values = { title: slideHeading(s), doc: JSON.stringify(s) };
+      const rows = patch.slides.map((s) => ({
+        deckId: id,
+        id: s.id,
+        // 並びがまだ届いていないスライドは、いったん最後に置く
+        position: 100_000,
+        title: slideHeading(s),
+        doc: JSON.stringify(s),
+      }));
+      for (const values of groupBySize(rows, (row) => row.doc.length, STATEMENT_CHARS)) {
         await tx
           .insert(canvasSlide)
-          // 並びがまだ届いていないスライドは、いったん最後に置く
-          .values({ deckId: id, id: s.id, position: 100_000, ...values })
-          .onConflictDoUpdate({ target: [canvasSlide.deckId, canvasSlide.id], set: values });
+          .values(values)
+          .onConflictDoUpdate({
+            target: [canvasSlide.deckId, canvasSlide.id],
+            set: { title: sql`excluded.title`, doc: sql`excluded.doc` },
+          });
       }
       if (patch.order) {
         const order = patch.order;

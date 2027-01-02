@@ -10,6 +10,7 @@ Google の鍵作りと、Turso・Cloudflare へのログインは平野さんの
 4. 承認済みのリダイレクト URI に次の 2 つを入れる
    - `http://localhost:3000/api/auth/callback/google`
    - `https://minori-space.<サブドメイン>.workers.dev/api/auth/callback/google`
+
    `<サブドメイン>` は Cloudflare のアカウントごとの名前で、minori_v2 と同じ。ダッシュボードの Workers か `wrangler deploy` の出力で分かる
 5. 出てきたクライアント ID とシークレットを控える（JSON をダウンロードしてもよい。リポジトリの中には置かない）
 
@@ -53,21 +54,24 @@ Cloudflare Workers に [OpenNext](https://opennext.js.org/cloudflare) で載せ�
    - `GOOGLE_CLIENT_ID`・`GOOGLE_CLIENT_SECRET`
    - `ALLOWED_EMAILS`
    - `DATABASE_URL`・`DATABASE_AUTH_TOKEN`（3. の値）
-3. Secret を登録し、`.env.cloudflare` を消してから公開する
+3. Secret を登録する。Worker がまだなければ作るか聞かれるので、Yes と答える
 
-```sh
-pnpm exec wrangler secret bulk .env.cloudflare
-rm .env.cloudflare
-pnpm deploy:cloudflare
-```
+   ```sh
+   pnpm exec wrangler secret bulk .env.cloudflare
+   ```
 
-4. 出てきた URL でログインできること、別の Google アカウントでは入れないことを確かめる
+4. `pnpm exec wrangler secret list` で 7 つの名前があることを確かめてから、`.env.cloudflare` を消す
+5. 公開する。`main` の最新でないときと、Next.js が読む `.env.local` などがあるときは止まる（値が Worker のコードに入るため）。手元で動かすクローンとは分けておくとよい
 
-公開は `main` の最新から行う。手元に `.env.local` があると、その値も Worker のコードに入る（Secret にある名前は Secret が勝つ）。公開用のクローンには `.env.local` を置かない。
+   ```sh
+   pnpm deploy:cloudflare
+   ```
+
+6. 出てきた URL でログインできること、別の Google アカウントでは入れないことを確かめる
 
 - 戻すとき：`pnpm exec wrangler rollback`（DB の中身は戻らない）
 - ログ：共有リンクの URL にトークンが入るので、保存しない設定にしている。調べるときだけ `pnpm exec wrangler tail` で見る
-- 無料プランは、1 回のリクエストに使える CPU 時間が 10 ミリ秒まで（[Workers の上限](https://developers.cloudflare.com/workers/platform/limits/)）。超えるとエラー 1102 になる
+- 無料プランは、1 回のリクエストに使える CPU 時間が 10 ミリ秒まで（[Workers の上限](https://developers.cloudflare.com/workers/platform/limits/)）。超えるとエラー 1102 になる。起動した直後の 1 回目と、大きい HTML の取り込みが超えやすい
 
 ## 鍵がなくても確かめられること
 

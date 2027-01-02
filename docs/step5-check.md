@@ -44,4 +44,4 @@
 - 公開のページ（`/s/[token]`）も、ページごとの本文の API（`/api/s/[token]/slides/[n]`）も、毎回「組み合わせ・期限・無効・公開範囲・アーカイブ」を確かめる
 - トークンは共有のページが確かめ、合わなければ 404 を返す。以前は Cache Components のために `proxy.ts` で確かめていたが、2027-01-02 に両方をやめた。`/s/%` のように解けない URL は、Next.js が中身のない 500 を返す
 - 台本は、公開用のページの HTML・画面のデータ・API の返事のどれにも入れない（本文の API は `notes: null` を返す）
-- 共有の URL がログに残らないよう、Workers のログの保存は切ってある（`wrangler.jsonc` の `observability`。要件定義 7. の 6）
+- 確かめていないこと：公開先のログに共有の URL が残らないこと。残らないよう、Workers のログの保存は切ってある（`wrangler.jsonc` の `observability`。要件定義 7. の 6）
