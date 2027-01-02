@@ -11,7 +11,7 @@ export function Brand({ href = "/" }: { href?: string }) {
   );
 }
 
-type Props = { user: { name: string; email: string }; current: "decks" | "templates"; children: React.ReactNode };
+type Props = { user: { name: string; email: string }; current: "decks" | "templates" | "connections"; children: React.ReactNode };
 
 /** 一覧と型の画面の枠。minori v2 と同じく、上の中央に茶色の丸いナビを置く */
 export function Shell({ user, current, children }: Props) {
@@ -22,6 +22,7 @@ export function Shell({ user, current, children }: Props) {
         <nav className={styles.nav} aria-label="メニュー">
           <Link href="/" aria-current={current === "decks" ? "page" : undefined}>資料</Link>
           <Link href="/templates" aria-current={current === "templates" ? "page" : undefined}>会社の型</Link>
+          <Link href="/connections" aria-current={current === "connections" ? "page" : undefined}>AI とつなぐ</Link>
         </nav>
         <div className={styles.user}>
           <UserMenu name={user.name} email={user.email} />

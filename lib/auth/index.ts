@@ -3,11 +3,30 @@ import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
+import { jwt } from "better-auth/plugins";
+import { cimd } from "@better-auth/cimd";
+import { mcp } from "@better-auth/mcp";
 import { db, schema } from "@/lib/db";
+import { fetchFromClientHost, isKnownClient } from "@/lib/mcp/clients";
+import { MCP_URL, READ_SCOPE } from "@/lib/mcp/resource";
 import { isAllowed } from "./allowlist";
 
 const notAllowed = () =>
   new APIError("FORBIDDEN", { code: "NOT_ALLOWED", message: "このアカウントでは入れません" });
+
+const UNUSED_PATHS = [
+  "/token",
+  "/oauth2/register",
+  "/oauth2/create-client",
+  "/oauth2/update-client",
+  "/oauth2/delete-client",
+  "/oauth2/client/rotate-secret",
+  "/oauth2/introspect",
+  "/oauth2/userinfo",
+  "/oauth2/end-session",
+  "/oauth2/update-consent",
+  "/oauth2/delete-consent",
+];
 
 export const auth = betterAuth({
   appName: "minori space",
@@ -42,5 +61,22 @@ export const auth = betterAuth({
       },
     },
   },
-  plugins: [nextCookies()],
+  disabledPaths: UNUSED_PATHS,
+  plugins: [
+    jwt({ disableSettingJwtHeader: true }),
+    mcp({
+      resource: MCP_URL,
+      scopes: [READ_SCOPE, "offline_access"],
+      grantTypes: ["authorization_code", "refresh_token"],
+      loginPage: "/login",
+      consentPage: "/oauth/consent",
+    }),
+    cimd({
+      metadataProfile: "mcp-2026-07-28",
+      metadataStaleIfError: "6h",
+      isMetadataDocumentUrlAllowed: isKnownClient,
+      fetchClientMetadataResource: fetchFromClientHost,
+    }),
+    nextCookies(),
+  ],
 });

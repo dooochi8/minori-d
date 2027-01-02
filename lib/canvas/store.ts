@@ -105,6 +105,16 @@ export async function getCanvasPage(ownerId: string, id: string, from: number, m
   };
 }
 
+export async function getCanvasSlides(ownerId: string, id: string, indexes: number[]): Promise<{ index: number; doc: SlideDoc }[]> {
+  const rows = await db
+    .select({ index: canvasSlide.position, doc: canvasSlide.doc })
+    .from(canvasSlide)
+    .innerJoin(deck, eq(deck.id, canvasSlide.deckId))
+    .where(and(editable(ownerId, id), inArray(canvasSlide.position, indexes)))
+    .orderBy(asc(canvasSlide.position));
+  return rows.map(({ index, doc }) => ({ index, doc: slideSchema.parse(JSON.parse(doc)) }));
+}
+
 export type SavePatch = {
   rev: number;
   /** 保存ごとの id。返事が届かなかった画面が、自分の保存が届いていたかを確かめるのに使う */

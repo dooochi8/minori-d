@@ -48,6 +48,7 @@
 .user { justify-self: end; }
 .main { width: min(100%, 76rem); margin: 0 auto; padding: clamp(2rem, 4vw, 3.5rem) clamp(1rem, 4vw, 3rem); }
 @media (max-width: 40rem) {
-  .brand span { display: none; }
-  .nav a { padding: 0.5rem 1rem; }
+  .masthead { grid-template-columns: minmax(0, 1fr) auto; }
+  .nav { grid-row: 2; grid-column: 1 / -1; }
+  .nav a { padding: 0.5rem 0.5rem; }
 }

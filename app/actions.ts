@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { getCurrentUser } from "@/lib/auth/session";
 import { setArchived } from "@/lib/deck/store";
+import { disconnect } from "@/lib/mcp/access";
 import { createShareLink, getShareStatus, revokeShareLinks } from "@/lib/deck/share";
 
 /** アーカイブする・戻す。Server Action でも、ここでログインと持ち主を確かめる */
@@ -36,4 +37,11 @@ export async function revokeShare(id: string) {
   const user = await getCurrentUser();
   if (!user || typeof id !== "string") return { ok: false };
   return { ok: await revokeShareLinks(user.id, id) };
+}
+
+export async function disconnectClient(clientId: string): Promise<{ ok: boolean }> {
+  const user = await getCurrentUser();
+  if (!user || typeof clientId !== "string") return { ok: false };
+  await disconnect(user.id, clientId);
+  return { ok: true };
 }

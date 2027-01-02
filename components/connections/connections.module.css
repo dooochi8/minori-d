@@ -1,0 +1,24 @@
+.hero { margin-bottom: 1.75rem; }
+.hero h1 { margin: 0; font-size: clamp(1.75rem, 1.2rem + 2vw, 2.5rem); line-height: 1.2; }
+.hero p { margin: 0.625rem 0 0; color: var(--ink-soft); font-size: 0.9375rem; line-height: 1.7; }
+.panels { display: grid; gap: 1.25rem; }
+.panel { padding: 1.5rem; border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--shadow-card); }
+.panel h2 { margin: 0 0 0.75rem; font-size: 1.2rem; }
+.panel h3 { margin: 1.25rem 0 0.375rem; font-size: 1rem; }
+.panel p { margin: 0; font-size: 0.9375rem; line-height: 1.8; }
+.panel code { font-family: ui-monospace, monospace; font-size: 0.875rem; overflow-wrap: anywhere; }
+.copy { margin-top: 0.75rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+.url { padding: 0.625rem 1rem; border-radius: var(--radius-small); background: var(--surface-soft); }
+.list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.75rem; }
+.item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.since { display: block; color: var(--ink-soft); font-size: 0.8125rem; }
+.page { min-height: 100dvh; padding: 2rem 1rem; display: grid; place-items: center; }
+.consent { width: min(30rem, 100%); padding: 2.25rem 2rem; border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--shadow-raised); display: grid; gap: 1rem; }
+.consent h1 { margin: 0; font-size: 1.5rem; line-height: 1.5; }
+.consent p { margin: 0; font-size: 0.9375rem; line-height: 1.8; }
+.consent ul { margin: 0; padding-left: 1.25rem; font-size: 0.9375rem; line-height: 1.8; }
+.facts { margin: 0; padding: 0.875rem 1rem; border-radius: var(--radius-small); background: var(--surface-soft); display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.25rem 1rem; font-size: 0.875rem; }
+.facts dt { color: var(--ink-soft); }
+.facts dd { margin: 0; overflow-wrap: anywhere; }
+.answers { display: flex; justify-content: flex-end; gap: 0.625rem; }
+.error { margin: 0.5rem 0 0; padding: 0.625rem 0.75rem; border-radius: var(--radius-small); background: var(--err-bg); color: var(--err-ink); font-size: 0.875rem; }
