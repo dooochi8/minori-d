@@ -3,14 +3,21 @@
 import { useRef, useState } from "react";
 import { useTemplates } from "@/components/templates/useTemplates";
 import type { LayoutKey } from "@/lib/canvas/layouts";
+import { SCENE_KEYS } from "@/lib/canvas/scenes";
 import { ThemePicker } from "./ThemePicker";
 import styles from "./library.module.css";
 
-const STARTERS: { key: string; name: string; layouts: LayoutKey[] }[] = [
-  { key: "short", name: "表紙と 1 枚", layouts: ["cover", "bullets"] },
-  { key: "proposal", name: "提案", layouts: ["cover", "message", "twoCols", "cards", "numbers", "steps", "message"] },
-  { key: "report", name: "報告", layouts: ["cover", "numbers", "barChart", "lineChart", "table", "bullets"] },
-  { key: "study", name: "勉強会", layouts: ["cover", "bullets", "section", "cards", "imageText", "ring", "steps"] },
+const STARTERS: { key: string; name: string; note: string; layouts: LayoutKey[] }[] = [
+  { key: "short", name: "表紙と 1 枚", note: "表紙と、箇条書きの 1 枚だけで始めます。", layouts: ["cover", "bullets"] },
+  {
+    key: "motion",
+    name: "動きの見本",
+    note: "表紙と、動きのある場面が全部入ります。気に入った枚だけ残し、文字を書きかえて使えます。",
+    layouts: ["cover", ...SCENE_KEYS],
+  },
+  { key: "proposal", name: "提案", note: "伝えたいこと、比べる図、数字、進め方の順に並びます。", layouts: ["cover", "message", "twoCols", "cards", "numbers", "steps", "message"] },
+  { key: "report", name: "報告", note: "数字とグラフを中心に並びます。", layouts: ["cover", "numbers", "barChart", "lineChart", "table", "bullets"] },
+  { key: "study", name: "勉強会", note: "章の扉をはさみ、図と文章で説明します。", layouts: ["cover", "bullets", "section", "cards", "imageText", "ring", "steps"] },
 ];
 
 /** 新しい資料を作る。型と、はじめに入れるスライドを選ぶ */
@@ -85,6 +92,7 @@ export function NewDeck({ label = "新しく作る", initial, className = "btn" 
                   </button>
                 ))}
               </div>
+              <p className={styles.help}>{starter.note}</p>
             </div>
           </div>
           <ThemePicker name={`template-${initial ?? ""}`} templates={templates} error={templatesError} picked={templateId} onPick={setPicked} />

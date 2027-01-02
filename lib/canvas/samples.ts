@@ -1,4 +1,4 @@
-import { icon, shape, text } from "./layouts";
+import { icon, shape, text } from "./parts";
 import { defaultLength, type MotionKey } from "./motion";
 import type { Anim, Color, El } from "./schema";
 

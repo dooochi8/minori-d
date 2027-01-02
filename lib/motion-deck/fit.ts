@@ -1,6 +1,7 @@
 import { contrast, distance, distinct, luminance, vivid } from "@/lib/brand/color";
 import { boundsOf, inFrame } from "@/lib/canvas/frame";
-import { refit, shape } from "@/lib/canvas/layouts";
+import { refit } from "@/lib/canvas/layouts";
+import { shape } from "@/lib/canvas/parts";
 import { isLightFill } from "@/lib/canvas/metrics";
 import { FONT, MAX_ELEMENTS, withinLimits, type Color, type El, type ElOf, type SlideDoc, type Theme } from "@/lib/canvas/schema";
 import { SLIDE_HEIGHT } from "@/lib/deck/types";

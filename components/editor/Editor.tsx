@@ -7,10 +7,13 @@ import { useTemplates } from "@/components/templates/useTemplates";
 import { slideHeading, slideName } from "@/lib/canvas/frame";
 import { ICONS, ICON_NAMES } from "@/lib/canvas/icons";
 import { shrinkImage } from "@/lib/canvas/image";
-import { buildSlide, icon, LAYOUT_KEYS, LAYOUTS, refit, shape, text, type LayoutKey } from "@/lib/canvas/layouts";
+import { buildSlide, LAYOUT_KEYS, LAYOUTS, refit, type LayoutKey } from "@/lib/canvas/layouts";
+import { icon, shape, text } from "@/lib/canvas/parts";
+import { SCENES } from "@/lib/canvas/scenes";
 import { elementSchema, MAX_CANVAS_SLIDES, MAX_ELEMENTS, newId, type El, type SlideDoc, type Theme } from "@/lib/canvas/schema";
 import type { CanvasDeck } from "@/lib/canvas/store";
 import { ApiError, loadDeck } from "./deck-api";
+import { SlidePlayer } from "@/components/motion/MotionPlayer";
 import { MotionPanel } from "./MotionPanel";
 import { PartPanel } from "./PartPanel";
 import { Stage } from "./Stage";
@@ -453,16 +456,31 @@ function ThemePanel({ choices: { templates, error }, onPick }: { choices: Return
   );
 }
 
+function LayoutThumb({ theme, layout, playing }: { theme: Theme; layout: LayoutKey; playing: boolean }) {
+  const doc = useMemo(() => buildSlide(layout, theme), [layout, theme]);
+  return <SlidePlayer doc={doc} theme={theme} playing={playing} />;
+}
+
 function LayoutPicker({ theme, onPick }: { theme: CanvasDeck["theme"]; onPick: (key: LayoutKey) => void }) {
   const groups = useMemo(() => [...new Set(LAYOUT_KEYS.map((k) => LAYOUTS[k].group))], []);
+  const [aimed, setAimed] = useState<LayoutKey | null>(null);
   return groups.map((g) => (
     <section key={g} className={styles.layouts}>
       <h3>{g}</h3>
       <div>
         {LAYOUT_KEYS.filter((k) => LAYOUTS[k].group === g).map((k) => (
-          <button key={k} type="button" onClick={() => onPick(k)}>
-            <span><ThemeThumb theme={theme} layout={k} /></span>
+          <button
+            key={k}
+            type="button"
+            onClick={() => onPick(k)}
+            onPointerEnter={() => setAimed(k)}
+            onPointerLeave={() => setAimed(null)}
+            onFocus={() => setAimed(k)}
+            onBlur={() => setAimed(null)}
+          >
+            <span><LayoutThumb theme={theme} layout={k} playing={k in SCENES || k === aimed} /></span>
             {LAYOUTS[k].name}
+            <small>{LAYOUTS[k].use}</small>
           </button>
         ))}
       </div>

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { autoAnimate, changeSpeed, clearAnimations, clipsOf, moveClip } from "@/lib/canvas/auto";
-import { buildSlide, LAYOUT_KEYS, refit, shape, text } from "@/lib/canvas/layouts";
+import { buildSlide, LAYOUT_KEYS, refit } from "@/lib/canvas/layouts";
+import { shape, text } from "@/lib/canvas/parts";
 import { MOTION_CSS, MOTION_KEYS, motionEnd, motionFits } from "@/lib/canvas/motion";
 import { inFrame, slideHeading } from "@/lib/canvas/frame";
 import { CANVAS_OPEN } from "@/lib/canvas/css";
