@@ -6,13 +6,15 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "minori space",
   description: "スライドを作る・動かす・発表する・共有する",
-  icons: { icon: "/icon.svg", apple: "/brand/minori-space-touch-icon.png" },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="ja">
-      <body>{children}</body>
+      <body>
+        <link rel="apple-touch-icon" href="/brand/minori-space-touch-icon.png" />
+        {children}
+      </body>
     </html>
   );
 }

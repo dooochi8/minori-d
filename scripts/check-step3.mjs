@@ -19,6 +19,8 @@ async function contextWith(browser, cookieValue) {
   return ctx;
 }
 
+const drawn = (image) => image.evaluate((img) => img.decode().then(() => img.naturalWidth > 0, () => false));
+
 (async () => {
   const browser = await chromium.launch();
 
@@ -40,10 +42,16 @@ async function contextWith(browser, cookieValue) {
       document.querySelector('link[rel="apple-touch-icon"]')?.href,
       document.querySelector("main img")?.src,
     ]);
-    const types = await Promise.all(
-      logos.map(async (url) => (url ? (await ctx.request.get(url, { maxRedirects: 0 })).headers()["content-type"] : "なし")),
+    const replies = await Promise.all(
+      logos.map(async (url) => {
+        if (!url) return { image: false, line: "リンクなし" };
+        const res = await ctx.request.get(url, { maxRedirects: 0 });
+        const type = res.headers()["content-type"] ?? "";
+        return { image: res.ok() && type.startsWith("image/"), line: `${new URL(url).pathname} ${res.status()} ${type}` };
+      }),
     );
-    ok("ログインなしでもロゴとアイコンが読める", types.every((type) => type?.startsWith("image/")), types.join(", "));
+    ok("ログインなしでもロゴとアイコンが読める", replies.every((reply) => reply.image), replies.map((reply) => reply.line).join(", "));
+    ok("ログイン画面にロゴの絵が出る", await drawn(page.locator("main img")));
     await ctx.close();
   }
 
@@ -77,6 +85,8 @@ async function contextWith(browser, cookieValue) {
   // ---- 許可されたアカウント ----
   const ctx = await contextWith(browser, (await sessionFor(allowed)).cookie);
   const page = await ctx.newPage();
+  await page.goto(base);
+  ok("一覧にロゴの絵が出る", await drawn(page.locator("header img").first()));
   await page.goto(base + "deck/sample");
   await page.waitForSelector("main iframe");
   ok("許可されたアカウントで資料が見える", (await page.getByTestId("page-num").innerText()) === "1 / 5");
