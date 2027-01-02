@@ -23,10 +23,6 @@ export function PrintDeck({ deckId, title, outline }: Props) {
   }, [outline, store, failed, ensure]);
 
   useEffect(() => {
-    document.title = title;
-  }, [title]);
-
-  useEffect(() => {
     if (!ready) return;
     const timer = setTimeout(() => window.print(), 100);
     return () => clearTimeout(timer);

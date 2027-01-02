@@ -75,7 +75,7 @@ export async function listDecks(ownerId: string, archived: boolean): Promise<Dec
 
 export async function getDeckOutline(ownerId: string, id: string): Promise<DeckOutline | null> {
   if (id === SAMPLE_DECK_ID) {
-    const s = await loadSampleDeck();
+    const s = loadSampleDeck();
     return {
       id: s.id,
       title: s.title,
@@ -113,7 +113,7 @@ export async function getDeckOutline(ownerId: string, id: string): Promise<DeckO
 /** 1 枚だけ返す（全ページの本文を一度に返さない） */
 export async function getSlide(ownerId: string, id: string, index: number): Promise<Slide | null> {
   if (id === SAMPLE_DECK_ID) {
-    const s = (await loadSampleDeck()).slides[index - 1];
+    const s = loadSampleDeck().slides[index - 1];
     return s ? { index: s.index, title: s.title, html: s.html, notes: s.notes } : null;
   }
   const [d] = await db

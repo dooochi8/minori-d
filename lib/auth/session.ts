@@ -8,7 +8,7 @@ export type CurrentUser = { id: string; name: string; email: string };
 
 /**
  * いまログインしているユーザー。ログインしていない・許可リストにないときは null。
- * 守るページ・Route Handler・Server Action のそれぞれで、これを呼んで確かめる（proxy.ts だけに頼らない）。
+ * 守るページ・Route Handler・Server Action のそれぞれで、これを呼んで確かめる。
  */
 export async function getCurrentUser(): Promise<CurrentUser | null> {
   const result = await auth.api.getSession({ headers: await headers() });

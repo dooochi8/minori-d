@@ -49,9 +49,9 @@
 ## いまできること（Step 3）
 
 - Google ログイン（Better Auth）。確認済みのメールを、サーバー側の許可リスト（`ALLOWED_EMAILS`）と照らして本人だけ入れる
-- DB は Drizzle ＋ libSQL（手元は `file:./local.db`、Vercel では Turso）
+- DB は Drizzle ＋ libSQL（手元は `file:./local.db`、公開先では Turso）
 - ログインしていないと `/login?next=…` に回る。戻り先は `/`・`/deck/…`・`/templates` だけ
-- 準備（Google・Turso・Vercel）は `docs/setup-step3.md`
+- 公開先は Cloudflare Workers。準備（Google・Turso・Cloudflare）は `docs/setup-step3.md`
 
 ## いまできること（Step 4）
 
@@ -84,7 +84,7 @@ pnpm install --frozen-lockfile
 cp .env.example .env.local   # 中身を埋める（docs/setup-step3.md）
 pnpm db:migrate              # local.db に表を作る
 pnpm dev                     # http://localhost:3000
-pnpm build
+pnpm build:cloudflare        # 公開先（Cloudflare Workers）用に組み立てる
 ```
 
 変更のあとは `pnpm verify`（lint・型・試験・build）と `pnpm drive`（ブラウザでの通し確認）を回します。Step ごとの記録は `docs/step*-check.md` にあります。読み取りの見本（架空の会社）は `tests/fixtures/` にあります。

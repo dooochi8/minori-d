@@ -150,13 +150,22 @@ const NOTES = ["こんにちは。今日は minori space", "画像が出てい�
   ok("アーカイブから戻しても古いリンクは生き返らない", (await status(url4)) === 404);
 
   // ---- 404 はどれも同じ ----
+  const visible = (html) => html.replaceAll(/<script[\s\S]*?<\/script>/g, "").replaceAll(/<[^>]*>/g, " ");
   const bodies = await Promise.all(
-    [url1, url3, base + "s/" + "A".repeat(43), base + "s/short", base + "s/%E0%A4%A", base + "s/%"].map(async (u) => {
+    [url1, url3, base + "s/" + "A".repeat(43), base + "s/short"].map(async (u) => {
       const r = await anon.request.get(u);
-      return `${r.status()} ${await r.text()}`;
+      return `${r.status()} ${visible(await r.text())}`;
     }),
   );
   ok("無効・期限切れ・存在しないリンクは同じ 404", new Set(bodies).size === 1 && bodies[0].startsWith("404"));
+  const missing = await anon.request.get(url1);
+  ok("404 にも no-store・no-referrer・noindex が付く", missing.headers()["cache-control"]?.includes("no-store") && missing.headers()["referrer-policy"] === "no-referrer" && missing.headers()["x-robots-tag"]?.includes("noindex"));
+  await ap.goto(url1);
+  await ap.getByRole("heading", { name: "見つかりません" }).waitFor();
+  ok("無効なリンクを開くと、見つからないと伝える", (await ap.locator("main").innerText()).includes("期限が切れた"));
+  const broken = await Promise.all(["s/%E0%A4%A", "s/%"].map((u) => anon.request.get(base + u)));
+  const brokenBodies = await Promise.all(broken.map((r) => r.text()));
+  ok("壊れた URL は開けず、資料の情報も出ない", broken.every((r) => r.status() >= 400) && brokenBodies.every((t) => !t.includes("共有の確かめ")));
   const apiBodies = await Promise.all(
     [apiOf(url1), apiOf(url3), base + "api/s/" + "A".repeat(43) + "/slides/1"].map(async (u) => {
       const r = await anon.request.get(u);

@@ -2,8 +2,11 @@ import type { NextConfig } from "next";
 import { SHARED_HEADERS } from "./lib/deck/share-headers";
 
 const nextConfig: NextConfig = {
-  cacheComponents: true,
-  partialPrefetching: true,
+  turbopack: {
+    rules: {
+      "*.html": { condition: { query: "?raw" }, type: "text" },
+    },
+  },
   async headers() {
     const shared = Object.entries(SHARED_HEADERS).map(([key, value]) => ({ key, value }));
     return [

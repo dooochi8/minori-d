@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { DeckViewer } from "@/components/deck/DeckViewer";
 import { UserMenu } from "@/components/auth/UserMenu";
@@ -12,7 +11,7 @@ import { getDeckOutline } from "@/lib/deck/store";
 export const metadata: Metadata = { title: "資料 · minori space" };
 
 /** ログインと持ち主を確かめてから、目次だけを渡す（本文はページごとに API から取る） */
-async function ProtectedDeck({ params }: { params: PageProps<"/deck/[id]">["params"] }) {
+export default async function DeckPage({ params }: PageProps<"/deck/[id]">) {
   const { id } = await params;
   const user = await requireUser(`/deck/${id}`);
   const deck = await getDeckOutline(user.id, id);
@@ -29,13 +28,5 @@ async function ProtectedDeck({ params }: { params: PageProps<"/deck/[id]">["para
       exporter={<ExportPanel deckId={deck.id} powerPoint={powerPoint} />}
       account={<UserMenu name={user.name} email={user.email} />}
     />
-  );
-}
-
-export default function DeckPage(props: PageProps<"/deck/[id]">) {
-  return (
-    <Suspense fallback={null}>
-      <ProtectedDeck params={props.params} />
-    </Suspense>
   );
 }

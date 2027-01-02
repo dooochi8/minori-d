@@ -12,6 +12,12 @@
   },
   "overrides": [
     {
+      "files": ["app/**", "lib/**", "components/**"],
+      "rules": {
+        "no-restricted-imports": ["error", { "paths": ["fs", "fs/promises", "node:fs", "node:fs/promises"] }]
+      }
+    },
+    {
       "files": ["components/editor/**"],
       "rules": {
         "nextjs/no-html-link-for-pages": "off",

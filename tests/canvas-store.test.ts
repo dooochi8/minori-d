@@ -47,6 +47,33 @@ test("直したスライドだけを送って、並べ替え・削除もでき�
   expect(after.slides.map((s) => s.id)).toEqual([added.id, slides[0].id]);
 });
 
+test("スライドが多くても、1 回の保存で DB に送る回数は増えない", async () => {
+  const id = await make();
+  const slides = Array.from({ length: 100 }, () => buildSlide("cards", DEFAULT_THEME));
+  const open = db.$client.transaction.bind(db.$client);
+  let sent = 0;
+  const spy = vi.spyOn(db.$client, "transaction").mockImplementation(async () => {
+    const tx = await open("write");
+    const execute = tx.execute.bind(tx);
+    tx.execute = (statement) => {
+      sent++;
+      return execute(statement);
+    };
+    return tx;
+  });
+  const res = await store.saveCanvasDeck("me", id, { rev: 0, slides, order: slides.map((s) => s.id) });
+  spy.mockRestore();
+  expect(res).toMatchObject({ ok: true });
+  expect(sent).toBeGreaterThan(0);
+  expect(sent).toBeLessThan(15);
+  expect((await read(id)).slides).toEqual(slides);
+
+  const [first, second] = slides;
+  const fixed = [{ ...first, notes: "直した" }, second];
+  await store.saveCanvasDeck("me", id, { rev: 1, slides: fixed });
+  expect((await read(id)).slides.slice(0, 2)).toEqual(fixed);
+});
+
 test("古い画面からの保存は断り、中身は変わらない", async () => {
   const id = await make();
   await store.saveCanvasDeck("me", id, { rev: 0, title: "先に保存", slides: [] });
