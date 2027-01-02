@@ -88,6 +88,21 @@ test.each([
   [{ t: "ring", p: 120, fs: 300 }, { p: 100, fs: 200 }], [{ t: "box", x: 9000, w: -1, h: 9999 }, { x: 4000, w: 0, h: 4000 }],
 ])("範囲を外れた値 %j は、収まる所まで縮めて残す", async (el, kept) => expect(await only(el)).toMatchObject(kept));
 
+test("半透明の箱は、薄さごと引き継ぐ。文字があれば、文字は薄くせずに重ねる", async () => {
+  const read = async (el: object) => (await readMotionDeck(deck({ ...at, t: "box", bg: "rgba(0,0,0,.4)", ...el }), embed)).slides[0].els;
+  expect(await read({ op: 0.5 })).toEqual([expect.objectContaining({ fill: "#000000", op: 0.2 })]);
+  const [glass, text] = await read({ s: "文字", c: "#fff" });
+  expect(glass).toMatchObject({ fill: "#000000", op: 0.4, s: "" });
+  expect(text).toMatchObject({ t: "shape", fill: null, s: "文字", c: "#FFFFFF", g: glass.g });
+  expect(text.op).toBeUndefined();
+});
+
+test("長い空白や括弧を並べた値でも、すぐに読み終わる", async () => {
+  const start = performance.now();
+  await readMotionDeck(deck({ ...at, t: "line", rows: [["a", `1${" ".repeat(20000)}x\ny`]], c: "rgb(".repeat(40000) }), embed);
+  expect(performance.now() - start).toBeLessThan(500);
+});
+
 test("入らないものを、ページと種類で知らせる", async () => {
   const els = [{ t: "video" }, { t: "constructor" }, { t: "icon", n: "ない絵" }, { t: "table", rows: [] }, { t: "table", rows: [["あ".repeat(501)]] }, { t: "text", s: "a", an: { k: "spin" } }];
   const { slides, changes } = await readMotionDeck(JSON.stringify([{ els: [] }, { els: [...els.map((el) => ({ ...at, ...el })), 5] }]), embed);
@@ -105,7 +120,7 @@ test("画像で 1 枚が重くなりすぎるときは、小さくし直して�
 });
 
 test.each([
-  ["#abc", "#AABBCC"], ["#2b4ee6", "#2B4EE6"], ["#2b4ee680", "#95A6F2"], ["#ffffff1a", "#FFFFFF"], ["#2b4ee600", undefined], ["rgb(43, 78, 230)", "#2B4EE6"], ["rgba(0,0,0,.5)", "#808080"], ["rgb(a,b,c)", undefined], ["linear-gradient(#123456, #fff)", "#123456"],
+  ["#abc", "#AABBCC"], ["#2b4ee6", "#2B4EE6"], ["#2b4ee680", "#95A6F2"], ["#ffffff1a", "#FFFFFF"], ["#2b4ee600", undefined], ["rgb(43, 78, 230)", "#2B4EE6"], ["rgba(0,0,0,.5)", "#808080"], ["rgb(0 0 0 / 50%)", "#808080"], ["#0008", "#777777"], ["White", "#FFFFFF"], ["rgb(a,b,c)", undefined], ["linear-gradient(#123456, #fff)", "#123456"],
   ["transparent", undefined], ["#12345", undefined], [undefined, undefined],
 ])("色 %s を %s と読む", (input, output) => expect(parseColor(input)).toBe(output));
 
@@ -192,6 +207,28 @@ describe.each(themes.flatMap(([name, theme]) => [true, false].map((matchColors) 
       expect(reads(theme, colorOf(doc, "t"), back || "bg")).toBeGreaterThanOrEqual(3);
     });
 
+    test("写真に薄く重ねた箱は、元の色と薄さのまま、写真の上の文字も変えない", () => {
+      const scrim = plate("#000000", { ...full, op: 0.4 });
+      const doc = fit(theme, matchColors, { els: [{ id: "photo", t: "image", src: PNG, fit: "cover", ...full }, scrim, words("a", "#FFFFFF")] });
+      expect(doc.els[1]).toMatchObject({ fill: "#000000", op: 0.4 });
+      expect(colorOf(doc, "a")).toBe("#FFFFFF");
+    });
+
+    test("図の板は、先に置いた近くの文字を隠さず、文字ごと囲む", () => {
+      const caption = words("caption", "#FFFFFF", { x: 300, y: 224, w: 200, h: 24 });
+      const doc = fit(theme, matchColors, { els: [plate("#0C1A42", full), caption, ring] });
+      const at = (id: string) => doc.els.findIndex((e) => e.id === id);
+      const board = doc.els[at("ring-board")];
+      if (board) {
+        expect(at("plate")).toBeLessThan(at("ring-board"));
+        expect(at("ring-board")).toBeLessThan(at("caption"));
+        expect(board.y).toBeLessThanOrEqual(caption.y);
+        expect(reads(theme, colorOf(doc, "caption"), "surface")).toBeGreaterThanOrEqual(3);
+        expect(board.g).toBe(doc.els[at("ring")].g);
+      } else expect(reads(theme, "ink", doc.els[0].t === "shape" && doc.els[0].fill || "bg")).toBeGreaterThanOrEqual(3);
+      expect(slideSchema.safeParse(doc).error).toBeUndefined();
+    });
+
     test("写真の上の文字は、元の色のまま", () => {
       const doc = fit(theme, matchColors, { els: [{ id: "photo", t: "image", src: PNG, fit: "cover", ...full }, words("a", "#FFFFFF")] });
       expect(colorOf(doc, "a")).toBe("#FFFFFF");
@@ -229,6 +266,13 @@ test("色を合わせると、数の多い色から順に型の主役の色に�
   expect(fills(true)).toEqual(["accent2", "accent", "accent", "accent", "soft", "line", "surface"]);
   expect(fills(false)).toEqual(els.map((e) => e.t === "shape" && e.fill));
   expect(fit(DEFAULT_THEME, true, { bg: "#FFFFFF", els }).bg).toBeUndefined();
+});
+
+test("消える図・動く図の板は、図と同じ動きをする", () => {
+  const board = (an: El["an"]) => fit(DEFAULT_THEME, true, { bg: "#0C1A42", els: [{ ...ring, an }] }).els[0].an;
+  expect(board({ k: "hold", d: 1, t: 2 })).toEqual({ k: "hold", d: 1, t: 2 });
+  expect(board({ k: "move", d: 1, t: 2, fx: 10, fy: 0 })).toEqual({ k: "move", d: 1, t: 2, fx: 10, fy: 0 });
+  expect(board({ k: "draw", d: 1, t: 2 })).toEqual({ k: "fade", d: 1, t: 0.4 });
 });
 
 test("強調の印は、強調の色が読める所だけに残す", () => {

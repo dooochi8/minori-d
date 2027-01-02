@@ -86,20 +86,30 @@ function slidesIn(json: unknown): { title: string; slides: unknown } {
 
 const PAPER = "#FFFFFF";
 const FAINT = 0.05;
-export function parseColor(value = ""): string | undefined {
-  const digits = /#([0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3})(?![0-9a-f])/i.exec(value)?.[1];
-  const numbers = /rgba?\(([^)]+)\)/i.exec(value)?.[1].split(/[\s,/]+/).filter(Boolean).map(Number) ?? [];
-  const long = digits?.length === 3 ? digits.replace(/./g, "$&$&") : digits;
+const MAX_COLOR_CHARS = 200;
+const NAMED = new Map([["white", "#fff"], ["black", "#000"]]);
+const channel = (s: string) => (s.endsWith("%") ? Number(s.slice(0, -1)) / 100 : Number(s));
+
+function parsePaint(input = ""): { hex: string; alpha: number } | undefined {
+  const value = NAMED.get(input.trim().toLowerCase()) ?? input.slice(0, MAX_COLOR_CHARS);
+  const digits = /#([0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})(?![0-9a-f])/i.exec(value)?.[1];
+  const numbers = /rgba?\(([^()]+)\)/i.exec(value)?.[1].split(/[\s,/]+/).filter(Boolean).map(channel) ?? [];
+  const long = digits && digits.length < 6 ? digits.replace(/./g, "$&$&") : digits;
   const [r, g, b, a = 1] = long ? (long.match(/../g) ?? []).map((pair, i) => parseInt(pair, 16) / (i === 3 ? 255 : 1)) : numbers;
   if (![r, g, b, a].every(Number.isFinite) || a < FAINT) return undefined;
-  return mix(PAPER, toHex([r, g, b]), Math.min(a, 1));
+  return { hex: toHex([r, g, b]), alpha: Math.min(a, 1) };
 }
 
-const WHOLE_VALUE = /^\s*(\d[\d,]*(?:\.\d+)?)\s*(.*?)\s*$/;
+export function parseColor(input?: string): string | undefined {
+  const paint = parsePaint(input);
+  return paint && mix(PAPER, paint.hex, paint.alpha);
+}
+
+const WHOLE_VALUE = /^(\d[\d,]*(?:\.\d+)?)([\s\S]*)$/;
 function chartOf(rows: string[][]): z.infer<typeof chartData> | null {
   const points = rows.map(([l = "", value = ""]) => {
-    const [, digits, unit] = WHOLE_VALUE.exec(value) ?? [];
-    return digits === undefined ? null : { l, v: Number(digits.replace(/,/g, "")), unit };
+    const [, digits, unit] = WHOLE_VALUE.exec(value.trim()) ?? [];
+    return digits === undefined ? null : { l, v: Number(digits.replace(/,/g, "")), unit: unit.trim() };
   }).filter((p) => p !== null);
   if (points.length < rows.length || points.some((p) => p.unit !== points[0].unit)) return null;
   return chartData.safeParse({ rows: points, unit: points[0]?.unit }).data ?? null;
@@ -120,7 +130,7 @@ const fontSize = (fs = TEXT_FS, max: number) => clamp(fs, FONT.min, max);
 
 async function partOf(raw: RawElement, embed: (src: string) => Promise<string | null>): Promise<Part | null> {
   const c = parseColor(raw.c) ?? "ink";
-  const fill = parseColor(raw.bg) ?? null;
+  const fill = parsePaint(raw.bg)?.hex ?? null;
   const r = raw.r === undefined ? undefined : clamp(raw.r, 0, MAX_RADIUS);
   const words = { s: raw.s ?? "", fs: fontSize(raw.fs, FONT.words), c, b: raw.b ? (true as const) : undefined, al: raw.al ?? "left" };
   const data = { fs: fontSize(raw.fs, FONT.data), c };
@@ -144,7 +154,7 @@ async function partOf(raw: RawElement, embed: (src: string) => Promise<string | 
     }
     case "img": {
       const src = raw.src?.startsWith("data:image/") ? await embed(raw.src) : null;
-      return src ? { t: "image", src, fit: raw.fit ? "contain" : "cover", r } : null;
+      return src ? { t: "image", src, fit: raw.fit && raw.fit !== "cover" ? "contain" : "cover", r } : null;
     }
     default:
       return null;
@@ -164,6 +174,19 @@ function animOf({ an: raw }: RawElement, part: Part): Anim | undefined {
   };
 }
 
+const isGlass = (raw: RawElement) => (raw.t === "box" || raw.t === "text") && (parsePaint(raw.bg)?.alpha ?? 1) < 1;
+
+function layersOf(raw: RawElement, id: string, room: boolean): { raw: RawElement; id: string }[] {
+  if (!isGlass(raw)) return [{ raw, id }];
+  const op = (raw.op ?? 1) * (parsePaint(raw.bg)?.alpha ?? 1);
+  if (!raw.s?.trim() || !room) return [{ raw: { ...raw, op }, id }];
+  const g = raw.g ?? `${id}-glass`;
+  return [
+    { raw: { ...raw, s: undefined, op, g }, id },
+    { raw: { ...raw, t: "box", bg: undefined, ln: undefined, sh: undefined, g }, id: `${id}-words` },
+  ];
+}
+
 const NAMES = new Map([
   ["text", "文字"], ["box", "箱"], ["table", "表"], ["ring", "割合の輪"], ["line", "折れ線"], ["icon", "アイコン"], ["img", "画像"], ["video", "動画"],
 ]);
@@ -173,18 +196,12 @@ async function elementsOf(items: unknown[], embed: (src: string) => Promise<stri
   const groupOf = (g: string) => groups.get(g) ?? groups.set(g, `g${groups.size + 1}`).get(g);
   const els: El[] = [];
   const changes: string[] = [];
-  for (const [i, item] of items.entries()) {
-    const read = rawElement.safeParse(item);
-    if (!read.success) {
-      changes.push("読めない部品");
-      continue;
-    }
-    const raw = read.data;
+  const add = async (raw: RawElement, id: string): Promise<void> => {
     const name = NAMES.get(raw.t) ?? "知らない部品";
     const part = await partOf(raw, embed);
     const el = part && elementSchema.safeParse({
       ...part,
-      id: `e${i + 1}`,
+      id,
       x: clamp(raw.x + SOURCE_FRAME.x, COORD.min, COORD.max),
       y: clamp(raw.y + SOURCE_FRAME.y, COORD.min, COORD.max),
       w: clamp(raw.w, 0, MAX_SIZE),
@@ -195,11 +212,22 @@ async function elementsOf(items: unknown[], embed: (src: string) => Promise<stri
     });
     if (!el?.success) {
       changes.push(name);
-      continue;
+      return;
     }
     els.push(el.data);
     if (raw.t === "line" && el.data.t === "table") changes.push("折れ線（表にします）");
     if (raw.an && !el.data.an) changes.push(`${name}の動き（動きなしにします）`);
+  };
+  let spare = MAX_ELEMENTS - items.length;
+  for (const [i, item] of items.entries()) {
+    const read = rawElement.safeParse(item);
+    if (!read.success) {
+      changes.push("読めない部品");
+      continue;
+    }
+    const layers = layersOf(read.data, `e${i + 1}`, spare > 0);
+    spare -= layers.length - 1;
+    for (const { raw, id } of layers) await add(raw, id);
   }
   return { els, changes };
 }

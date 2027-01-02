@@ -7,7 +7,7 @@ export type SaveState =
   | { kind: "dirty" }
   | { kind: "saving" }
   /** 通信などの失敗。もう一度保存できる */
-  | { kind: "failed"; message: string }
+  | { kind: "failed"; message: string; gone?: true }
   /** ほかの画面で直された。上書きはしない */
   | { kind: "conflict" };
 
@@ -75,7 +75,8 @@ export class Saver {
       (e): SaveState => {
         if (e instanceof Conflict) return { kind: "conflict" };
         const known = e instanceof ApiError && e.status < 500 && e.message;
-        return { kind: "failed", message: known || "通信に失敗しました。" };
+        const gone = e instanceof ApiError && e.status === 404;
+        return { kind: "failed", message: known || "通信に失敗しました。", ...(gone && { gone }) };
       },
     );
     this.running = work;

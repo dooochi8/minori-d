@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ApiError } from "@/components/editor/deck-api";
 import { Saver, type SaveState, type Snapshot } from "@/components/editor/saver";
 import { useTemplates } from "@/components/templates/useTemplates";
@@ -33,8 +33,9 @@ function byPage(changes: Change[]): string[] {
 }
 
 function whyStopped(state: SaveState | null): string {
-  if (state?.kind === "conflict") return "ほかの画面で直されたので、止めました。もう一度押すと、新しい資料として作ります。";
-  return `${state?.kind === "failed" && state.message ? state.message : "保存できませんでした。"}もう一度押すと、続きから保存します。`;
+  if (state?.kind === "conflict") return "ほかの画面で直されたので、止めました。もう一度押すと、新しい資料として作ります。途中までの資料は、一覧に残っています。";
+  if (state?.kind === "failed" && state.gone) return "途中までの資料が見つかりません。もう一度押すと、新しい資料として作ります。";
+  return `${state?.kind === "failed" && state.message ? state.message : "保存できませんでした。"}もう一度押すと、続きから保存します。途中までの資料は、一覧に残っています。`;
 }
 
 type Work = { from: string; snapshot: Snapshot; saver?: Saver };
@@ -54,6 +55,14 @@ export function MotionImport() {
   const work = useRef<Work>(undefined);
   const lastSave = useRef<SaveState>(null);
   const deck = file?.deck;
+
+  useEffect(() => {
+    const onShow = (e: PageTransitionEvent) => {
+      if (e.persisted && work.current) window.location.reload();
+    };
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+  }, []);
 
   const onFile = async (next: File | undefined) => {
     if (!next) return;
@@ -90,8 +99,9 @@ export function MotionImport() {
         window.location.assign(`/deck/${saver.id}/edit`);
         return;
       }
-      if (saver.stopped) work.current = undefined;
-      setError(`${whyStopped(lastSave.current)}途中までの資料は、一覧に残っています。`);
+      const state = lastSave.current;
+      if (saver.stopped || (state?.kind === "failed" && state.gone)) work.current = undefined;
+      setError(whyStopped(state));
     } catch (err) {
       setError(err instanceof ApiError && err.message ? err.message : "作れませんでした。もう一度お試しください。");
     }

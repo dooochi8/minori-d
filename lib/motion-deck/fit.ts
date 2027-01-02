@@ -61,8 +61,9 @@ function recolor(doc: SlideDoc, to: Recolor): SlideDoc {
     bg: bg === "surface" ? undefined : bg,
     els: doc.els.map((el, i) => {
       if (el.t === "image") return el;
-      if (el.t === "shape" && el.fill) return { ...el, c: to.words(el.c), fill: to.fill(el.fill) };
-      return under(el, doc.els.slice(0, i))?.t === "image" ? el : { ...el, c: to.words(el.c) };
+      const onPicture = under(el, doc.els.slice(0, i))?.t === "image";
+      if (el.t === "shape" && el.fill) return onPicture && !isSolid(el) ? el : { ...el, c: to.words(el.c), fill: to.fill(el.fill) };
+      return onPicture ? el : { ...el, c: to.words(el.c) };
     }),
   };
 }
@@ -109,51 +110,71 @@ function place(doc: SlideDoc, theme: Theme): SlideDoc {
   return refit({ ...doc, els }, theme);
 }
 
+const readsOn = (theme: Theme, c: Color, on: Color) => contrast(hexOf(c, theme), hexOf(on, theme)) >= MIN_CONTRAST;
+
+function groundOf(el: El, below: El[], doc: SlideDoc, theme: Theme): { solid?: Solid; color: Color | null } {
+  const master = theme.masters[doc.master];
+  const solid = under(el, below);
+  const behind = solid ?? (doc.bg ? undefined : under(el, master.deco));
+  if (behind) return { solid, color: behind.t === "shape" ? behind.fill : null };
+  return { color: doc.bg ?? (master.image ? null : master.bg) };
+}
+
 const BOARD = { margin: 16, r: 20, fade: 0.4 };
-function boardUnder(el: El): El {
+const overlaps = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+const grown = ({ x, y, w, h }: Box, by: number): Box => ({ x: x - by, y: y - by, w: w + by * 2, h: h + by * 2 });
+const isBare = (el: El) => el.t !== "image" && !(el.t === "shape" && el.fill);
+
+function boardFor(chart: El, els: El[], g: string): El {
   const { margin, r, fade } = BOARD;
-  const box = { x: el.x - margin, y: el.y - margin, w: el.w + margin * 2, h: el.h + margin * 2 };
-  return { ...shape("", box, { r, fill: "surface" }), id: `${el.id}-board`, g: el.g, an: el.an && { k: "fade", d: el.an.d, t: fade } };
+  const around = grown(chart, margin);
+  const near = els.filter((e) => e !== chart && isBare(e) && overlaps(e, around));
+  const box = near.length ? grown(boundsOf([chart, ...near]), margin) : around;
+  const { an } = chart;
+  const together = an?.k === "hold" || an?.k === "move";
+  return { ...shape("", box, { r, fill: "surface" }), id: `${chart.id}-board`, g, an: an && (together ? { ...an } : { k: "fade", d: an.d, t: fade }) };
+}
+
+function withBoards(doc: SlideDoc, theme: Theme): SlideDoc {
+  let { els } = doc;
+  for (const { id } of doc.els) {
+    const i = els.findIndex((e) => e.id === id);
+    const el = els[i];
+    if ((el.t !== "ring" && el.t !== "chart") || els.length >= MAX_ELEMENTS) continue;
+    const { solid, color } = groundOf(el, els.slice(0, i), doc, theme);
+    if (color && readsOn(theme, "ink", color) && (el.t === "ring" || readsOn(theme, "muted", color))) continue;
+    const g = el.g ?? `${id}-board`;
+    const at = solid ? els.indexOf(solid) + 1 : 0;
+    els = els.with(i, { ...el, g }).toSpliced(at, 0, boardFor(el, els, g));
+  }
+  return { ...doc, els };
 }
 
 function legible(doc: SlideDoc, theme: Theme): SlideDoc {
-  const master = theme.masters[doc.master];
-  const reads = (c: Color, on: Color) => contrast(hexOf(c, theme), hexOf(on, theme)) >= MIN_CONTRAST;
   const readable = (c: Color, on: Color): Color => {
-    if (reads(c, on)) return c;
-    const [best] = (["ink", "bg", "onAccent"] as const).toSorted((a, b) => contrast(hexOf(b, theme), hexOf(on, theme)) - contrast(hexOf(a, theme), hexOf(on, theme)));
+    if (readsOn(theme, c, on)) return c;
+    const against = (k: Color) => contrast(hexOf(k, theme), hexOf(on, theme));
+    const [best] = (["ink", "bg", "onAccent"] as const).toSorted((a, b) => against(b) - against(a));
     return best;
   };
-  const els: El[] = [];
-  let spare = MAX_ELEMENTS - doc.els.length;
-  const fix = (el: El): El[] => {
-    if (el.t === "image") return [el];
+  const fix = (el: El, i: number): El => {
+    if (el.t === "image") return el;
     const own = el.t === "shape" ? el.fill : null;
-    const below = own ? undefined : under(el, els);
-    const styledByTheme = !own && !below && !doc.bg;
-    if (styledByTheme && el.t === "text" && el.role) return [el];
-    const behind = below ?? (styledByTheme ? under(el, master.deco) : undefined);
-    const onPicture = behind?.t === "image" || (styledByTheme && !behind && !!master.image);
-    const on = own ?? (behind?.t === "shape" ? behind.fill : null) ?? doc.bg ?? master.bg;
-    if (el.t === "ring" || el.t === "chart") {
-      const clear = !onPicture && reads("ink", on) && (el.t === "ring" || reads("muted", on));
-      if (clear || spare <= 0) return [{ ...el, c: readable(el.c, on) }];
-      spare -= 1;
-      return [boardUnder(el), { ...el, c: readable(el.c, "surface") }];
-    }
-    if (onPicture) return [below ? el : { ...el, c: master.body.c }];
+    const { solid, color } = groundOf(el, doc.els.slice(0, i), doc, theme);
+    if (!own && !solid && !doc.bg && el.t === "text" && el.role) return el;
+    const on = (el.op ?? 1) > SEE_THROUGH ? own ?? color : color;
+    if (!on) return solid ? el : { ...el, c: theme.masters[doc.master].body.c };
     const c = readable(el.c, on);
-    if (el.t !== "text" && el.t !== "shape") return [{ ...el, c }];
-    const keepsMarks = el.an?.k === "mark" || reads("accent", on) || (el.t === "shape" && !isLightFill(el.fill));
-    return [{ ...el, c, s: keepsMarks ? el.s : el.s.replaceAll("**", "") }];
+    if (el.t !== "text" && el.t !== "shape") return { ...el, c };
+    const keepsMarks = el.an?.k === "mark" || readsOn(theme, "accent", on) || (el.t === "shape" && !isLightFill(el.fill));
+    return { ...el, c, s: keepsMarks ? el.s : el.s.replaceAll("**", "") };
   };
-  for (const el of doc.els) els.push(...fix(el));
-  return { ...doc, els };
+  return { ...doc, els: doc.els.map(fix) };
 }
 
 const KEEP: Recolor = { words: (c) => c, fill: (c) => c };
 
 export function fitToTheme(slides: SlideDoc[], theme: Theme, { matchColors }: { matchColors: boolean }): SlideDoc[] {
   const colors = matchColors ? paletteOf(slides) : KEEP;
-  return slides.map((slide) => withinLimits(legible(place(recolor(slide, colors), theme), theme)));
+  return slides.map((slide) => withinLimits(legible(withBoards(place(recolor(slide, colors), theme), theme), theme)));
 }
