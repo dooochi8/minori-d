@@ -6,7 +6,6 @@
     "components/**/*.tsx",
     "lib/**/*.ts",
     "lib/**/*.tsx",
-    "proxy.ts",
     "app/**/*.css",
     "components/**/*.css",
     "tests/**/*.test.ts",
@@ -25,8 +24,7 @@
         "components/**/*.ts",
         "components/**/*.tsx",
         "lib/**/*.ts",
-        "lib/**/*.tsx",
-        "proxy.ts"
+        "lib/**/*.tsx"
       ],
       "message": "any で型を消さない。外部入力は境界で unknown として受け、パース関数で型を確定させる。lint（typescript/no-explicit-any）が使えるプロジェクトでは、構文木で検出するそちらも有効にする。",
       "examples": {
@@ -53,8 +51,7 @@
         "components/**/*.ts",
         "components/**/*.tsx",
         "lib/**/*.ts",
-        "lib/**/*.tsx",
-        "proxy.ts"
+        "lib/**/*.tsx"
       ],
       "message": "型エラーを抑制・二重キャストで黙らせない。型定義かデータの形を直す。",
       "examples": {
@@ -77,7 +74,6 @@
         "components/**/*.tsx",
         "lib/**/*.ts",
         "lib/**/*.tsx",
-        "proxy.ts",
         "scripts/**",
         "tests/**"
       ],
@@ -104,8 +100,7 @@
         "components/**/*.ts",
         "components/**/*.tsx",
         "lib/**/*.ts",
-        "lib/**/*.tsx",
-        "proxy.ts"
+        "lib/**/*.tsx"
       ],
       "message": "その場しのぎを説明するコメントを書かない。根本原因を直すか、直せない理由と影響を Issue に記録して人間に判断を求める。",
       "examples": {
@@ -151,8 +146,7 @@
         "components/**/*.ts",
         "components/**/*.tsx",
         "lib/**/*.ts",
-        "lib/**/*.tsx",
-        "proxy.ts"
+        "lib/**/*.tsx"
       ],
       "message": "コードにコメントを書かない。名前・型・関数の分割で意図を表し、守らせたい制約は lint・型・テストで表す。コメントは古くなり、強制できず、その場しのぎの言い訳の置き場になる。どうしても必要な例外は人間が判断する。",
       "examples": {
@@ -230,7 +224,7 @@
         "**/*.woff2",
         "**/*.pptx"
       ],
-      "message": "鍵・トークンらしい値を直書きしない。コミットや push をしたなら、値を貼り直さずに所有者へ知らせ、鍵を無効にする。まだ Git に入れていない手元のファイルなら、.gitignore の対象（.env.local）へ移す。値は Vercel の環境変数か .env.local から読む。試験と文書のダミーは、鍵の形にならない短い値（\"test-token\"）か、`Bearer ${token}` のように変数で書く。.env.example はキー名だけを書く。harness.config.json は悪例を置くので allow に入れている。",
+      "message": "鍵・トークンらしい値を直書きしない。コミットや push をしたなら、値を貼り直さずに所有者へ知らせ、鍵を無効にする。まだ Git に入れていない手元のファイルなら、.gitignore の対象（.env.local）へ移す。値は Worker の Secret か .env.local から読む。試験と文書のダミーは、鍵の形にならない短い値（\"test-token\"）か、`Bearer ${token}` のように変数で書く。.env.example はキー名だけを書く。harness.config.json は悪例を置くので allow に入れている。",
       "examples": {
         "bad": [
           "const client = new OpenAI({ apiKey: \"sk-proj-Ab12Cd34Ef56Gh78Ij90Kl12\" });",

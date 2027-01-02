@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
 import Link from "next/link";
 import { Shell } from "@/components/app/Shell";
 import { DeckThumb } from "@/components/deck/SlideView";
@@ -22,10 +21,10 @@ const dateFmt = new Intl.DateTimeFormat("ja-JP", {
   minute: "2-digit",
 });
 
-async function Library({ searchParams }: { searchParams: PageProps<"/">["searchParams"] }) {
-  const user = await requireUser("/");
+export default async function Home({ searchParams }: PageProps<"/">) {
   const { view } = await searchParams;
   const archived = view === "archive";
+  const user = await requireUser(archived ? "/?view=archive" : "/");
   const decks = await listDecks(user.id, archived);
 
   return (
@@ -90,13 +89,5 @@ async function Library({ searchParams }: { searchParams: PageProps<"/">["searchP
         )}
       </ul>
     </Shell>
-  );
-}
-
-export default function Home(props: PageProps<"/">) {
-  return (
-    <Suspense fallback={null}>
-      <Library searchParams={props.searchParams} />
-    </Suspense>
   );
 }

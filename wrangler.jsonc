@@ -1,0 +1,24 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "minori-space",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-09-21",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "workers_dev": true,
+  "preview_urls": false,
+  // 共有リンクの URL にはトークンが入る。リクエストの URL を Cloudflare に残さないため、ログは保存しない。
+  "observability": { "enabled": false },
+  // 値はどれも Worker の Secret に入れる（docs/setup-step3.md）。このリポジトリは公開なので、URL やメールも書かない。
+  "secrets": {
+    "required": [
+      "BETTER_AUTH_SECRET",
+      "BETTER_AUTH_URL",
+      "GOOGLE_CLIENT_ID",
+      "GOOGLE_CLIENT_SECRET",
+      "ALLOWED_EMAILS",
+      "DATABASE_URL",
+      "DATABASE_AUTH_TOKEN"
+    ]
+  }
+}

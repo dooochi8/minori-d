@@ -13,7 +13,7 @@ export const MAX_ELEMENTS = 200;
 export const MAX_SLIDE_BYTES = 2.5 * 1024 * 1024;
 /** 型の JSON の大きさ（ロゴと背景の画像を含む） */
 export const MAX_THEME_BYTES = 1.5 * 1024 * 1024;
-/** 1 回に送る大きさ。Vercel の関数は 4.5 MB までしか受けられない */
+/** 1 回に送る大きさ */
 export const MAX_REQUEST_BYTES = 4 * 1024 * 1024;
 
 export const COLOR_TOKENS = [
