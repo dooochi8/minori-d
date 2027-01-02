@@ -229,12 +229,20 @@ export function renderElement(el: El, spot: SpotRange | null = null): string {
   return `<div class="el" data-id="${esc(el.id)}" style="${outer.filter(Boolean).join(";")}"><div class="${`${cls}${motionCls}`.replace(/\s+/g, " ").trim()}"${inner ? ` style="${inner}"` : ""}>${html}</div></div>`;
 }
 
-export function renderSlide(doc: SlideDoc, theme: Theme, page?: number, { editing = false } = {}): string {
-  const master = theme.masters[doc.master];
-  const spots = doc.els.flatMap((e) => (e.an?.k === "spot" ? [e.an] : []));
+function renderElements(els: El[], all = els): string[] {
+  const spots = all.flatMap((e) => (e.an?.k === "spot" ? [e.an] : []));
   const spot = spots.length
     ? { start: Math.min(...spots.map((a) => a.d)), end: Math.max(...spots.map((a) => a.d + a.t)) }
     : null;
+  return els.map((e) => renderElement(e, spot));
+}
+
+export function renderCard(els: El[], theme: Theme, { w, h }: { w: number; h: number }): string {
+  return `${CANVAS_OPEN} style="${themeVars(theme)};width:${num(w)}px;height:${num(h)}px">${renderElements(els).join("")}</section>`;
+}
+
+export function renderSlide(doc: SlideDoc, theme: Theme, page?: number, { editing = false } = {}): string {
+  const master = theme.masters[doc.master];
   const parts: string[] = [];
   if (!doc.bg) {
     if (master.image) parts.push(`<img class="back" src="${esc(master.image)}" alt="">`);
@@ -244,7 +252,7 @@ export function renderSlide(doc: SlideDoc, theme: Theme, page?: number, { editin
     const l = theme.logo;
     parts.push(renderElement({ id: "deco_logo", t: "image", src: l.src, x: l.x, y: l.y, w: l.w, h: l.h, fit: "contain" }));
   }
-  parts.push(...doc.els.filter((e) => editing || inFrame(e)).map((e) => renderElement(e, spot)));
+  parts.push(...renderElements(doc.els.filter((e) => editing || inFrame(e)), doc.els));
   if (master.page && page) parts.push(`<div class="no">${page}</div>`);
   return `${CANVAS_OPEN} style="${themeVars(theme)};background:${cssColor(doc.bg ?? master.bg)}">${parts.join("")}</section>`;
 }

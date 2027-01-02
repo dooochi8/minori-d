@@ -1,3 +1,6 @@
+import { arrowClip, isBigFigure } from "./metrics";
+import type { El } from "./schema";
+
 /**
  * 動きの一覧と CSS。
  * 種類と呼び名は「DDAL の仕様」の 28 種類にそろえ、CSS はこのアプリ用に書いた。
@@ -27,7 +30,7 @@ export const MOTIONS = {
   rise: { name: "マスクリビール", group: "basic", hint: "下から上へ見えてくる" },
   type: { name: "タイプライター", group: "text", hint: "1 文字ずつ打つように出る" },
   chars: { name: "テキストスタッガー", group: "text", hint: "1 文字ずつ上がってくる", length: 0.8 },
-  mark: { name: "マーカー", group: "text", hint: "**大事な所** に線を引く", length: 0.8 },
+  mark: { name: "マーカー", group: "text", hint: "大事な所に線を引く", length: 0.8 },
   count: { name: "カウントアップ", group: "data", hint: "0 から数字が増える", length: 1.4 },
   slot: { name: "数字のスロット", group: "data", hint: "数字が回って止まる", length: 1.6 },
   draw: { name: "ラインドロー", group: "data", hint: "輪・グラフ・アイコンを描く", length: 1.4 },
@@ -59,6 +62,7 @@ export const MOTION_GROUPS: Record<MotionGroup, string> = {
   emphasis: "強調",
   scene: "場面",
 };
+export const MOTION_GROUP_KEYS = Object.keys(MOTION_GROUPS) as MotionGroup[];
 
 /** その部品に付けたときの長さ（秒） */
 export function defaultLength(kind: MotionKey, el: { t: string; s?: string }): number {
@@ -73,6 +77,9 @@ export function motionEnd(an: { k: MotionKey; d: number; t: number }): number {
   if (an.k === "draw") return an.d + an.t * 1.1;
   return an.d + an.t + ((MOTIONS[an.k] as Motion).loop ?? 0) * LOOPS;
 }
+
+export const playingTime = (els: { an?: { k: MotionKey; d: number; t: number } }[]): number =>
+  Math.max(0, ...els.map((e) => (e.an ? motionEnd(e.an) : 0)));
 
 /** その部品に付けて意味がある動きか */
 export function motionFits(kind: MotionKey, el: { t: string; s?: string }): boolean {
@@ -94,6 +101,34 @@ export function motionFits(kind: MotionKey, el: { t: string; s?: string }): bool
   }
 }
 
+type SuitKey = El["t"] | "title" | "figure" | "arrow" | "cursor";
+const SUITED: Record<SuitKey, MotionKey[]> = {
+  title: ["rise", "chars", "blur", "fade"],
+  text: ["up", "mark", "type", "fade"],
+  figure: ["count", "slot", "pop", "up"],
+  shape: ["up", "pop", "left", "zoom"],
+  arrow: ["wipe", "left", "up"],
+  image: ["zoom", "ken", "wipe", "blur"],
+  icon: ["draw", "pop", "float", "up"],
+  cursor: ["move", "fade"],
+  table: ["wipe", "up", "fade"],
+  ring: ["draw", "count", "pop"],
+  chart: ["draw", "wipe", "up"],
+};
+
+function suitKey(el: El): SuitKey {
+  if (el.role === "title") return "title";
+  if ((el.t === "text" || el.t === "shape") && isBigFigure(el)) return "figure";
+  if (el.t === "shape" && el.shape === "arrow") return "arrow";
+  if (el.t === "icon" && el.n === "cursor") return "cursor";
+  return el.t;
+}
+
+export function suitedMotions(els: El[]): MotionKey[] {
+  const own = els.flatMap((el) => SUITED[suitKey(el)].filter((k) => motionFits(k, el)));
+  return [...new Set<MotionKey>(els.length > 1 ? [...own, "spot"] : own)];
+}
+
 const enter = (name: string, from: string) => `@keyframes m-${name}{from{${from}}}`;
 
 export const MOTION_CSS = `
@@ -111,6 +146,8 @@ ${enter("move", "transform:translate(var(--fx,-200px),var(--fy,160px))")}
 @keyframes m-bounce{0%{opacity:0;transform:translateY(64px)}50%{opacity:1;transform:translateY(-16px)}72%{transform:translateY(8px)}88%{transform:translateY(-3px)}}
 @keyframes m-wipe{from{clip-path:inset(-40px 100% -40px -40px)}to{clip-path:inset(-40px)}}
 @keyframes m-rise{from{clip-path:inset(100% -40px -40px -40px)}to{clip-path:inset(-40px)}}
+@keyframes m-wipe-arrow{from{clip-path:${arrowClip({ right: "0%" })}}}
+@keyframes m-rise-arrow{from{clip-path:${arrowClip({ top: "100%", tip: "100%" })}}}
 @keyframes m-hold{0%,100%{opacity:0}12%,88%{opacity:1}}
 @keyframes m-ripple{0%{opacity:0;transform:scale(.2)}10%{opacity:.8}100%{opacity:0;transform:scale(1)}}
 @keyframes m-dim{from{opacity:1}to{opacity:.22}}
@@ -133,6 +170,8 @@ ${enter("move", "transform:translate(var(--fx,-200px),var(--fy,160px))")}
 ${["up", "down", "left", "right", "zoom", "blur", "flip", "rotate", "pop", "wipe", "rise"]
   .map((k) => `.dd-animate .m-${k}{animation-name:m-${k}}`)
   .join("\n")}
+.dd-animate .arrow.m-wipe{animation-name:m-wipe-arrow}
+.dd-animate .arrow.m-rise{animation-name:m-rise-arrow}
 .dd-animate .m-bounce{animation-name:m-bounce;animation-timing-function:ease-out}
 .dd-animate .m-move{animation-name:m-move;animation-timing-function:ease-in-out}
 .dd-animate .m-hold{animation-name:m-hold;animation-timing-function:linear}

@@ -1,14 +1,20 @@
 "use client";
 
+import { useState } from "react";
+import { MotionSample } from "@/components/motion/MotionSample";
+import { useReducedMotion } from "@/components/motion/useReducedMotion";
 import { autoAnimate, changeSpeed, clearAnimations, clipsOf, moveClip, type AutoStyle } from "@/lib/canvas/auto";
-import { defaultLength, MOTION_GROUPS, MOTION_KEYS, MOTIONS, motionFits, type MotionGroup, type MotionKey } from "@/lib/canvas/motion";
-import type { Anim, SlideDoc } from "@/lib/canvas/schema";
+import { defaultLength, MOTION_GROUP_KEYS, MOTION_GROUPS, MOTION_KEYS, MOTIONS, motionFits, suitedMotions, type MotionGroup, type MotionKey } from "@/lib/canvas/motion";
+import type { Anim, El, SlideDoc, Theme } from "@/lib/canvas/schema";
 import { NumberField } from "./fields";
 import { editEls } from "./useEditor";
 import styles from "./editor.module.css";
 
 type Props = {
   doc: SlideDoc;
+  theme: Theme;
+  samplesMoving: boolean;
+  onSamplesMoving: (on: boolean) => void;
   selected: string[];
   onSelect: (ids: string[]) => void;
   onSlide: (change: (d: SlideDoc) => SlideDoc, key?: string) => void;
@@ -29,10 +35,60 @@ function applyKind(doc: SlideDoc, ids: string[], kind: MotionKey): SlideDoc {
   })(doc);
 }
 
-export function MotionPanel({ doc, selected, onSelect, onSlide, onAll, onPlay }: Props) {
+type Shelf = "suited" | MotionGroup;
+const SHELVES: [Shelf, string][] = [["suited", "おすすめ"], ...MOTION_GROUP_KEYS.map((g): [Shelf, string] => [g, MOTION_GROUPS[g]])];
+
+function kindsOn(shelf: Shelf, els: El[]): MotionKey[] {
+  if (shelf === "suited") return suitedMotions(els);
+  return MOTION_KEYS.filter((k) => MOTIONS[k].group === shelf && (!els.length || els.some((e) => motionFits(k, e))));
+}
+
+type PickerProps = Pick<Props, "theme" | "samplesMoving" | "onSamplesMoving"> & {
+  els: El[];
+  current: MotionKey | undefined;
+  onPick: (k: MotionKey) => void;
+};
+
+function KindPicker({ els, theme, samplesMoving, onSamplesMoving, current, onPick }: PickerProps) {
+  const [wanted, setWanted] = useState<Shelf>("suited");
+  const reduced = useReducedMotion();
+  const shelves = SHELVES.filter(([key]) => kindsOn(key, els).length);
+  const shelf = shelves.some(([key]) => key === wanted) ? wanted : shelves[0][0];
+  return (
+    <>
+      {!els.length && <p className={styles.tip}>スライドの部品を選んでから押すと、その動きが付きます。</p>}
+      <div className={styles.shelves} role="group" aria-label="動きの種類">
+        {shelves.map(([key, name]) => (
+          <button key={key} type="button" aria-pressed={key === shelf} onClick={() => setWanted(key)}>{name}</button>
+        ))}
+      </div>
+      <div className={styles.kinds} data-testid="motion-kinds">
+        {kindsOn(shelf, els).map((k) => (
+          <button key={k} type="button" className={styles.kind} disabled={!els.length} aria-pressed={current === k} onClick={() => onPick(k)}>
+            <span className={styles.kindSample}><MotionSample kind={k} theme={theme} playing={samplesMoving} /></span>
+            <span className={styles.kindName}>{MOTIONS[k].name}</span>
+            <span className={styles.kindHint}>{MOTIONS[k].hint}</span>
+          </button>
+        ))}
+      </div>
+      {reduced ? (
+        <p className={styles.tip}>お使いの端末が「動きを減らす」設定なので、例は止めてあります。</p>
+      ) : (
+        <label className={styles.toggle}>
+          <input type="checkbox" checked={samplesMoving} onChange={(e) => onSamplesMoving(e.target.checked)} />
+          例を動かす
+        </label>
+      )}
+    </>
+  );
+}
+
+export function MotionPanel({ doc, theme, samplesMoving, onSamplesMoving, selected, onSelect, onSlide, onAll, onPlay }: Props) {
   const clips = clipsOf(doc);
   const els = doc.els.filter((e) => selected.includes(e.id));
   const current = els.find((e) => e.an)?.an;
+  const kinds = new Set(els.map((e) => e.an?.k));
+  const shared = kinds.size === 1 ? current?.k : undefined;
   const total = Math.max(1, ...clips.map((c) => c.an.d + c.an.t));
   const patch = (ids: string[], change: Partial<Anim>, key: string) =>
     onSlide(editEls(ids, (e) => (e.an ? { ...e, an: { ...e.an, ...change } } : e)), `${key}:${ids.join()}`);
@@ -57,10 +113,11 @@ export function MotionPanel({ doc, selected, onSelect, onSlide, onAll, onPlay }:
         </div>
       </section>
 
-      {els.length > 0 ? (
-        <section className={styles.block}>
-          <h3>選んだ部品の動き</h3>
-          {current && (
+      <section className={styles.block}>
+        <h3>{els.length ? "選んだ部品の動き" : "動きの例"}</h3>
+        {current && (
+          <>
+            <p className={styles.tip}>{shared ? `いまは「${MOTIONS[shared].name}」です。${MOTIONS[shared].hint}。` : "部品ごとに、ちがう動きが付いています。"}</p>
             <div className={styles.row}>
               <NumberField label="待ち（秒）" value={current.d} min={0} max={30} step={0.1} onChange={(d) => patch(els.map((e) => e.id), { d }, "d")} />
               <NumberField label="長さ（秒）" value={current.t} min={0.1} max={15} step={0.1} onChange={(t) => patch(els.map((e) => e.id), { t }, "t")} />
@@ -72,37 +129,20 @@ export function MotionPanel({ doc, selected, onSelect, onSlide, onAll, onPlay }:
               )}
               <button type="button" className="btn quiet small" onClick={() => onSlide(editEls(els.map((e) => e.id), (e) => ({ ...e, an: undefined })))}>動きを外す</button>
             </div>
-          )}
-          {(Object.keys(MOTION_GROUPS) as MotionGroup[]).map((g) => {
-            const kinds = MOTION_KEYS.filter((k) => MOTIONS[k].group === g && els.some((e) => motionFits(k, e)));
-            if (!kinds.length) return null;
-            return (
-              <div key={g}>
-                <span className={styles.fieldLabel}>{MOTION_GROUPS[g]}</span>
-                <div className={styles.kinds}>
-                  {kinds.map((k) => (
-                    <button
-                      key={k}
-                      type="button"
-                      className={styles.kind}
-                      aria-pressed={current?.k === k}
-                      title={MOTIONS[k].hint}
-                      onClick={() => {
-                        onSlide((d) => applyKind(d, selected, k));
-                        onPlay();
-                      }}
-                    >
-                      {MOTIONS[k].name}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            );
-          })}
-        </section>
-      ) : (
-        <p className={styles.tip}>部品を選ぶと、28 種類の動きから選べます。</p>
-      )}
+          </>
+        )}
+        <KindPicker
+          els={els}
+          theme={theme}
+          samplesMoving={samplesMoving}
+          onSamplesMoving={onSamplesMoving}
+          current={shared}
+          onPick={(k) => {
+            onSlide((d) => applyKind(d, selected, k));
+            onPlay();
+          }}
+        />
+      </section>
 
       <section className={styles.block}>
         <h3>出る順番</h3>

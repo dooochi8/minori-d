@@ -4,6 +4,7 @@
  * 2. 高さのそろった組を、同じ段にまとめる
  * 3. 見出し → 上の段から、左から右へ、の順に時刻を付ける
  */
+import { isBigFigure } from "./metrics";
 import type { MotionKey } from "./motion";
 import { MAX_DELAY, type Anim, type El, type SlideDoc } from "./schema";
 
@@ -80,8 +81,7 @@ function ownKind(e: El, unit: Unit): MotionKey | null {
   if (e.t === "chart" || e.t === "ring") return "draw";
   if (e.t === "icon" && unit.els.length > 1) return "draw";
   if ((e.t === "text" || e.t === "shape") && !unit.title) {
-    const digits = /^\D{0,3}\d[\d,.]*\D{0,4}$/.test(e.s.trim());
-    if (digits && e.fs >= 36) return "count";
+    if (isBigFigure(e)) return "count";
     if (e.t === "text" && /\*\*[^*]+\*\*/.test(e.s) && unit.els.length === 1) return "mark";
   }
   return null;

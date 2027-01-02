@@ -4,6 +4,10 @@ export const LINE_HEIGHT = { body: 1.5, big: 1.3 };
 export const LIST = { indent: 1.15, gap: 0.45 };
 export const SAID = { x: 20, y: 12, beforeArrowHead: 36 };
 export const ARROW_HEAD = 28;
+export function arrowClip({ right = "100%", top = "0%", tip = "50%" } = {}): string {
+  const neck = `calc(${right} - ${ARROW_HEAD}px)`;
+  return `polygon(0 ${top},${neck} ${top},${right} ${tip},${neck} 100%,0 100%)`;
+}
 export const MARK_STRENGTH = 42;
 export const RING = { size: 100, radius: 43, stroke: 11 };
 export const ICON = { size: 24, stroke: 1.8 };
@@ -18,6 +22,8 @@ export const letters = (s: string): string[] =>
 export const letterCount = (el: El): number => ("s" in el ? Math.max(letters(el.s.replace(/\*\*|\n/g, "")).length, 1) : 1);
 
 const NUMBER = /\d[\d,]*(?:\.\d+)?/;
+const FIGURE = /^(?!第|[A-Za-z(（])\D{0,3}\d[\d,.]*\D{0,4}$/;
+export const isBigFigure = ({ s, fs }: { s: string; fs: number }): boolean => fs >= 36 && FIGURE.test(s.replaceAll("**", "").trim());
 const MAX_DIGITS = 15;
 
 export function rollingNumber(el: ElOf<"text"> | ElOf<"shape">, s: string): { index: number; sample: string } | null {

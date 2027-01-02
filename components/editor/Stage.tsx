@@ -1,13 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { CANVAS_CSS } from "@/lib/canvas/css";
 import { textLayout } from "@/lib/canvas/frame";
-import { motionEnd } from "@/lib/canvas/motion";
+import { playingTime } from "@/lib/canvas/motion";
 import { fontStack, renderSlide } from "@/lib/canvas/render";
 import { MAX_TEXT, type Color, type El, type SlideDoc, type Theme } from "@/lib/canvas/schema";
 import { SLIDE_HEIGHT, SLIDE_WIDTH } from "@/lib/deck/types";
 import { useFitScale } from "@/components/deck/hooks";
+import { canvasLayer, paint } from "@/components/motion/canvas-layer";
 import styles from "./editor.module.css";
 
 type Rect = { x: number; y: number; w: number; h: number };
@@ -55,7 +55,7 @@ function snapTo(moving: number[], lines: number[], threshold: number): { by: num
 export function Stage({ doc, theme, page, selected, onSelect, onRects, editing, onEdit, onText, playing, onStop }: Props) {
   const [fitRef, scale] = useFitScale();
   const hostRef = useRef<HTMLDivElement>(null);
-  const layerRef = useRef<HTMLDivElement | null>(null);
+  const layerRef = useRef<HTMLElement | null>(null);
   const [live, setLive] = useState<Map<string, Rect> | null>(null);
   const [guides, setGuides] = useState<{ x: number | null; y: number | null }>({ x: null, y: null });
   const [marquee, setMarquee] = useState<Rect | null>(null);
@@ -65,19 +65,10 @@ export function Stage({ doc, theme, page, selected, onSelect, onRects, editing, 
   // 要件（6 章）は HTML を iframe だけで描くとしているが、ここは取り込んだ HTML ではなく、形を確かめた JSON から
   // renderSlide がエスケープして組んだものだけなので、部品をじかに動かすために例外にする
   useLayoutEffect(() => {
-    const host = hostRef.current;
-    if (!host) return;
-    const root = host.shadowRoot ?? host.attachShadow({ mode: "open" });
-    if (!layerRef.current) {
-      const style = document.createElement("style");
-      style.textContent = CANVAS_CSS;
-      const layer = document.createElement("div");
-      root.replaceChildren(style, layer);
-      layerRef.current = layer;
-    }
-    const layer = layerRef.current;
-    layer.className = playing ? "dd-animate" : "cv-edit";
-    layer.innerHTML = html;
+    if (!hostRef.current) return;
+    const layer = canvasLayer(hostRef.current);
+    layerRef.current = layer;
+    paint(layer, html, playing > 0);
   }, [html, playing]);
 
   // 動かしている間は、作り直さずに位置だけを当てる
@@ -104,8 +95,7 @@ export function Stage({ doc, theme, page, selected, onSelect, onRects, editing, 
   // 再生は、いちばん遅い動きが終わったら止める
   useEffect(() => {
     if (!playing) return;
-    const end = Math.max(0, ...doc.els.map((e) => (e.an ? motionEnd(e.an) : 0)));
-    const id = window.setTimeout(onStop, end * 1000 + 700);
+    const id = window.setTimeout(onStop, playingTime(doc.els) * 1000 + 700);
     return () => window.clearTimeout(id);
   }, [playing, doc, onStop]);
 
