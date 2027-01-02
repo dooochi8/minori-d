@@ -7,9 +7,11 @@ export type SaveState =
   | { kind: "dirty" }
   | { kind: "saving" }
   /** 通信などの失敗。もう一度保存できる */
-  | { kind: "failed"; message: string }
+  | { kind: "failed"; message: string; gone?: true }
   /** ほかの画面で直された。上書きはしない */
   | { kind: "conflict" };
+
+type OnChange = (state: SaveState, saved: Snapshot) => void;
 
 class Conflict extends Error {}
 
@@ -44,13 +46,13 @@ export class Saver {
   private running: Promise<unknown> | null = null;
   /** 返事が届かなかった保存と、それが届いていたときの中身。どれも同じ版に向けて送ったので、届くのは 1 つまで */
   private unsure: { saveId: string; after: Snapshot }[] = [];
-  private copy: { id: string; title: string; saver: Saver } | null = null;
+  private copy: { title: string; saver: Saver } | null = null;
 
   constructor(
-    private readonly id: string,
+    readonly id: string,
     public saved: Snapshot,
     private rev: number,
-    private readonly onChange: (state: SaveState, saved: Snapshot) => void = () => {},
+    private readonly onChange: OnChange = () => {},
   ) {}
 
   /** まだ保存できていない直しがあるか */
@@ -73,7 +75,8 @@ export class Saver {
       (e): SaveState => {
         if (e instanceof Conflict) return { kind: "conflict" };
         const known = e instanceof ApiError && e.status < 500 && e.message;
-        return { kind: "failed", message: known || "通信に失敗しました。" };
+        const gone = e instanceof ApiError && e.status === 404;
+        return { kind: "failed", message: known || "通信に失敗しました。", ...(gone && { gone }) };
       },
     );
     this.running = work;
@@ -84,19 +87,23 @@ export class Saver {
     return state.kind === "saved";
   }
 
+  static async create(title: string, theme: Theme, onChange?: OnChange): Promise<Saver> {
+    const id = await createDeck(title);
+    // できたばかりの資料は、はじめの型と 1 枚を持つ。型は写しと比べて必ず送り、はじめの 1 枚は並びから外して消す
+    return new Saver(id, { title, theme: { ...theme }, slides: [] }, 0, onChange);
+  }
+
   /** この画面の中身を、別の資料として残す。途中で失敗しても、次は同じ資料に続きから送る */
   async saveAsCopy(target: Snapshot): Promise<string> {
     if (!this.copy || this.copy.saver.stopped) {
       const title = `${target.title}（この画面の直し）`.slice(0, 200);
-      const id = await createDeck(title);
-      // できたばかりの資料は、はじめの型と 1 枚を持つ。型は写しと比べて必ず送り、はじめの 1 枚は並びから外して消す
-      this.copy = { id, title, saver: new Saver(id, { title, theme: { ...target.theme }, slides: [] }, 0) };
+      this.copy = { title, saver: await Saver.create(title, target.theme) };
     }
-    const { id, title, saver } = this.copy;
+    const { title, saver } = this.copy;
     if (!(await saver.flush(() => ({ ...target, title })))) throw new Error("別の資料として残せませんでした。もう一度お試しください。");
     this.saved = target;
     this.unsure = [];
-    return id;
+    return saver.id;
   }
 
   private async sendAll(target: Snapshot): Promise<void> {

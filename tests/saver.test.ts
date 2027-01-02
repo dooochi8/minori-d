@@ -41,6 +41,7 @@ async function server(url: string, init?: RequestInit): Promise<Response> {
   const result = await store.saveCanvasDeck("me", id, patch);
   if (state === "lost") throw new TypeError("fetch failed");
   if (result.ok) return answer(200, { rev: result.rev });
+  if (result.reason === "not-found") return answer(404, { error: "資料が見つかりません" });
   return result.reason === "conflict" ? answer(409, { error: "ほかの画面で直されています" }) : answer(422, { error: result.reason });
 }
 
@@ -217,4 +218,12 @@ test("別の資料に残すのが途中で失敗しても、やり直すと同�
   const id = await saver.saveAsCopy(now);
   expect(await count()).toBe(before + 1);
   expect(await read(id)).toEqual({ ...plain(now), title: "資料（この画面の直し）" });
+});
+
+test("資料がなくなっていたら、そのことが分かる", async () => {
+  const { base } = await open();
+  const states: SaveState[] = [];
+  const gone = new Saver("no-such-deck", base, 0, (s) => states.push(s));
+  expect(await gone.flush(() => withNotes(base, "直し"))).toBe(false);
+  expect(states.at(-1)).toEqual({ kind: "failed", message: "資料が見つかりません", gone: true });
 });

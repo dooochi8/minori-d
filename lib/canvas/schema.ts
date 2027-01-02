@@ -26,8 +26,13 @@ const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 const color = z.union([z.enum(COLOR_TOKENS), hex]);
 const imageSrc = z.string().regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/);
 const id = z.string().regex(/^[A-Za-z0-9_-]{1,40}$/);
-const COORD = { min: -3000, max: 4000 };
-const MAX_SIZE = 4000;
+export const COORD = { min: -3000, max: 4000 };
+export const MAX_SIZE = 4000;
+export const FONT = { min: 6, words: 400, ring: 200, data: 100 };
+export const MAX_RADIUS = 400;
+export const MOTION_TIME = { min: 0.1, max: 15 };
+export const MAX_OFFSET = 1500;
+export const TABLE = { rows: 30, columns: 12 };
 export const MAX_TEXT = 5000;
 /** 動き出すまでの待ち時間の上限（秒） */
 export const MAX_DELAY = 30;
@@ -40,10 +45,10 @@ export const animSchema = z.object({
   /** スライドを開いてから動き出すまでの秒数 */
   d: z.number().min(0).max(MAX_DELAY),
   /** 長さの秒数 */
-  t: z.number().min(0.1).max(15),
+  t: z.number().min(MOTION_TIME.min).max(MOTION_TIME.max),
   /** move の出発点（いまの位置からのずれ） */
-  fx: z.number().min(-1500).max(1500).optional(),
-  fy: z.number().min(-1500).max(1500).optional(),
+  fx: z.number().min(-MAX_OFFSET).max(MAX_OFFSET).optional(),
+  fy: z.number().min(-MAX_OFFSET).max(MAX_OFFSET).optional(),
 });
 
 const base = {
@@ -62,7 +67,7 @@ const base = {
 };
 const typo = {
   s: z.string().max(MAX_TEXT),
-  fs: z.number().min(6).max(400),
+  fs: z.number().min(FONT.min).max(FONT.words),
   c: color,
   b: flag,
   al: z.enum(["left", "center", "right"]).optional(),
@@ -79,7 +84,7 @@ const shapeEl = z.object({
   shape: z.enum(["rect", "ellipse", "arrow"]),
   fill: color.nullable(),
   stroke: color.optional(),
-  r: z.number().min(0).max(400).optional(),
+  r: z.number().min(0).max(MAX_RADIUS).optional(),
   sh: flag,
 });
 const imageEl = z.object({
@@ -88,30 +93,33 @@ const imageEl = z.object({
   src: imageSrc,
   alt: z.string().max(300).optional(),
   fit: z.enum(["cover", "contain"]).optional(),
-  r: z.number().min(0).max(400).optional(),
+  r: z.number().min(0).max(MAX_RADIUS).optional(),
 });
 const iconEl = z.object({ ...base, t: z.literal("icon"), n: z.enum(ICON_NAMES), c: color });
 const tableEl = z.object({
   ...base,
   t: z.literal("table"),
-  rows: z.array(z.array(cell).min(1).max(12)).min(1).max(30),
-  fs: z.number().min(6).max(100),
+  rows: z.array(z.array(cell).min(1).max(TABLE.columns)).min(1).max(TABLE.rows),
+  fs: z.number().min(FONT.min).max(FONT.data),
   c: color,
 });
 const ringEl = z.object({
   ...base,
   t: z.literal("ring"),
   p: z.number().min(0).max(100),
-  fs: z.number().min(6).max(200),
+  fs: z.number().min(FONT.min).max(FONT.ring),
   c: color,
+});
+export const chartData = z.object({
+  rows: z.array(z.object({ l: z.string().max(60), v: z.number().min(0).max(1e12) })).min(1).max(24),
+  unit: z.string().max(10),
 });
 const chartEl = z.object({
   ...base,
   t: z.literal("chart"),
   kind: z.enum(["bar", "hbar", "line"]),
-  rows: z.array(z.object({ l: z.string().max(60), v: z.number().min(0).max(1e12) })).min(1).max(24),
-  unit: z.string().max(10),
-  fs: z.number().min(6).max(100),
+  ...chartData.shape,
+  fs: z.number().min(FONT.min).max(FONT.data),
   c: color,
 });
 

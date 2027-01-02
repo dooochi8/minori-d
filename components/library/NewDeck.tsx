@@ -1,9 +1,9 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { ThemeThumb } from "@/components/deck/SlideView";
 import { useTemplates } from "@/components/templates/useTemplates";
 import type { LayoutKey } from "@/lib/canvas/layouts";
+import { ThemePicker } from "./ThemePicker";
 import styles from "./library.module.css";
 
 const STARTERS: { key: string; name: string; layouts: LayoutKey[] }[] = [
@@ -87,23 +87,7 @@ export function NewDeck({ label = "新しく作る", initial, className = "btn" 
               </div>
             </div>
           </div>
-          <div>
-            <span className={styles.label}>型</span>
-            <fieldset className={styles.themes} style={{ marginTop: "0.75rem" }}>
-              <legend className="sr-only">型を選ぶ</legend>
-              {templates?.map((t) => (
-                  <label key={t.id} className={styles.themeOption}>
-                    <input type="radio" name={`template-${initial ?? ""}`} value={t.id} checked={templateId === t.id} onChange={() => setPicked(t.id)} />
-                    <span className={styles.preview} style={{ display: "block" }}>
-                      {t.theme && <ThemeThumb theme={t.theme} />}
-                    </span>
-                    <span className={styles.themeName}>{t.name}</span>
-                  </label>
-                ))}
-            </fieldset>
-            {!templates && <p className={styles.help}>型を読み込んでいます…</p>}
-            {templatesError && <p className="notice error" role="alert">{templatesError}</p>}
-          </div>
+          <ThemePicker name={`template-${initial ?? ""}`} templates={templates} error={templatesError} picked={templateId} onPick={setPicked} />
           {error && <p className="notice error" role="alert">{error}</p>}
           <div className={styles.right}>
             <button type="submit" className="btn" disabled={busy || !templateId}>
