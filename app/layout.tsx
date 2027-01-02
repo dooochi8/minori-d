@@ -11,7 +11,10 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="ja">
-      <body>{children}</body>
+      <body>
+        <link rel="apple-touch-icon" href="/brand/minori-space-touch-icon.png" />
+        {children}
+      </body>
     </html>
   );
 }

@@ -37,7 +37,7 @@ export default function LoginPage(props: PageProps<"/login">) {
   return (
     <main className={styles.page}>
       <div className={styles.card}>
-        <img src="/brand/minori-mark.webp" width={63} height={56} alt="" />
+        <img src="/brand/minori-space-mark.svg" width={63} height={56} alt="" />
         <h1 className={styles.brand}>minori space</h1>
         <p className={styles.lead}>スライドを作る・動かす・発表する場所です。許可されたアカウントだけが使えます。</p>
         <Suspense fallback={null}>
