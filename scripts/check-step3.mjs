@@ -52,6 +52,29 @@ const drawn = (image) => image.evaluate((img) => img.decode().then(() => img.nat
     );
     ok("ログインなしでもロゴとアイコンが読める", replies.every((reply) => reply.image), replies.map((reply) => reply.line).join(", "));
     ok("ログイン画面にロゴの絵が出る", await drawn(page.locator("main img")));
+    for (const path of ["login", "api/auth/get-session", "s/unknown"]) {
+      const headers = (await ctx.request.get(base + path)).headers();
+      const line = ["content-security-policy", "x-frame-options", "x-content-type-options"].map((key) => headers[key]).join(" / ");
+      ok(`/${path} は枠に入れられず、種類も推測させない`, line.startsWith("frame-ancestors 'none'") && line.endsWith("/ DENY / nosniff"), line);
+    }
+    await ctx.close();
+  }
+
+  // ---- ログインの回数制限 ----
+  {
+    const ctx = await contextWith(browser);
+    const signIn = async (ip) => {
+      const res = await ctx.request.post(base + "api/auth/sign-in/social", {
+        headers: { "cf-connecting-ip": ip, origin: new URL(base).origin },
+        data: { provider: "google", callbackURL: "/" },
+      });
+      return res.status();
+    };
+    const statuses = [await signIn("203.0.113.1")];
+    while (statuses.at(-1) === 200 && statuses.length < 20) statuses.push(await signIn("203.0.113.1"));
+    ok("続けて何度もログインを始めると止まる", statuses.length > 1 && statuses.at(-1) === 429, statuses.join());
+    const other = await signIn("203.0.113.2");
+    ok("ほかの接続元が止まっても、自分は始められる", other === 200, String(other));
     await ctx.close();
   }
 

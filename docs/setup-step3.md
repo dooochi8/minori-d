@@ -71,8 +71,9 @@ Cloudflare Workers に [OpenNext](https://opennext.js.org/cloudflare) で載せ�
 
 - 戻すとき：`pnpm exec wrangler rollback`（DB の中身は戻らない）
 - ログ：共有リンクの URL にトークンが入るので、保存しない設定にしている。調べるときだけ `pnpm exec wrangler tail` で見る
-- 無料プランは、1 回のリクエストに使える CPU 時間が 10 ミリ秒まで（[Workers の上限](https://developers.cloudflare.com/workers/platform/limits/)）。超えるとエラー 1102 になる。起動した直後の 1 回目と、大きい HTML の取り込みが超えやすい
+- 無料プランは、1 回のリクエストに使える CPU 時間が 10 ミリ秒まで（[Workers の上限](https://developers.cloudflare.com/workers/platform/limits/)）。続けて超えるとエラー 1102 で止まる。2027-01-02 に公開した版を、ログインなしで 32 回測ると、中央値 77 ミリ秒・最大 449 ミリ秒で、29 回が 10 ミリ秒を超えた（エラーは 0 回）。ログイン後の操作は測っていない。起動した直後の 1 回目と、大きい HTML の取り込みは特に超えやすい。測るときは `pnpm exec wrangler tail --format json` の `cpuTime` を見る。共有リンクの URL も出るので、出力は保存・共有しない
+- `http://` で開いたとき：`.dev` はブラウザが必ず `https://` で開くドメイン（HSTS preload）なので、`workers.dev` のままなら何もしない。独自ドメインに変えるときは、Cloudflare の「Always Use HTTPS」を入れる
 
 ## 鍵がなくても確かめられること
 
-`scripts/check-step3.mjs` は、DB にユーザーとセッションを直接入れて「ログインした状態」を作り、ログインなし・偽のクッキー・許可リストにないアカウント・確認されていないメール・ログアウト・`next` の戻り先を試す。Google との行き来そのものは、1. の鍵ができてから手で試す。
+`scripts/check-step3.mjs` は、DB にユーザーとセッションを直接入れて「ログインした状態」を作り、ログインなし・偽のクッキー・許可リストにないアカウント・確認されていないメール・ログアウト・`next` の戻り先・ログインの回数制限・枠に入れさせないヘッダーを試す。Google との行き来そのものは、1. の鍵ができてから手で試す。

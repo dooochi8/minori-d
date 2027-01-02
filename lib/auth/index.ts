@@ -42,5 +42,6 @@ export const auth = betterAuth({
       },
     },
   },
+  advanced: { ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] } },
   plugins: [nextCookies()],
 });
